@@ -1,0 +1,10 @@
+# Alembic migrations
+
+Run commands from `backend/`:
+
+```powershell
+python -m alembic current
+python -m alembic upgrade head
+python -m alembic revision --autogenerate -m "describe change"
+python -m alembic downgrade -1
+```

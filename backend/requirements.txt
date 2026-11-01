@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+sqlalchemy[asyncio]
+alembic
+aiomysql
+pymysql
+cryptography
+pydantic[email]
+pydantic-settings
+pwdlib[argon2]
+pyjwt
