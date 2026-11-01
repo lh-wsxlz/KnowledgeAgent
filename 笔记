@@ -1,0 +1,9 @@
+# 生成迁移
+python -m alembic revision --autogenerate -m "describe change"
+
+# 应用迁移
+python -m alembic upgrade head
+
+# 查看状态
+python -m alembic current
+python -m alembic check
