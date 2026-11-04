@@ -7,3 +7,14 @@ python -m alembic upgrade head
 # 查看状态
 python -m alembic current
 python -m alembic check
+
+
+
+
+# 启动数据库
+
+需要管理员权限
+
+net start mysql
+或者
+net start mysql80

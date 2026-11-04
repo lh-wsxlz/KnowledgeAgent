@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
 
     APP_NAME: str = "Personal Knowledge Agent"
-    DEBUG: bool = True
+    DEBUG: bool = False
 
     DB_HOST: str = "127.0.0.1"
     DB_PORT: int = 3306
