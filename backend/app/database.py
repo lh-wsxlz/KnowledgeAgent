@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+
 from sqlalchemy.orm import DeclarativeBase
 
 from app.config import settings
@@ -36,7 +37,7 @@ async def get_db() -> AsyncIterator[AsyncSession]:
 
 
 async def init_db() -> None:
-    from app.models import users as _users  # noqa: F401
+    from app import models as _models  # noqa: F401
 
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)

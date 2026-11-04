@@ -9,3 +9,9 @@ pydantic[email]
 pydantic-settings
 pwdlib[argon2]
 pyjwt
+langgraph
+httpx
+sse-starlette
+python-multipart
+pypdf
+python-docx

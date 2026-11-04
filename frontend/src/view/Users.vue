@@ -5,10 +5,12 @@ import {
   ApiError,
   createUser,
   deleteUser,
+  getAdminOverview,
+  listAdminJobs,
   listUsers,
   updateUser,
 } from '@/api'
-import type { User, UserUpdateInput } from '@/api'
+import type { AdminJob, AdminOverview, User, UserUpdateInput } from '@/api'
 import { useAuthStore } from '@/stores'
 
 const auth = useAuthStore()
@@ -19,6 +21,8 @@ const errorMessage = ref('')
 const offset = ref(0)
 const limit = 20
 const editingId = ref<number | null>(null)
+const overview = ref<AdminOverview | null>(null)
+const recentJobs = ref<AdminJob[]>([])
 
 const form = reactive({
   email: '',
@@ -66,6 +70,18 @@ async function load() {
       error instanceof ApiError ? error.message : '用户列表加载失败'
   } finally {
     loading.value = false
+  }
+}
+
+async function loadAdminData() {
+  try {
+    ;[overview.value, recentJobs.value] = await Promise.all([
+      getAdminOverview(),
+      listAdminJobs(),
+    ])
+  } catch (error) {
+    errorMessage.value =
+      error instanceof ApiError ? error.message : '管理概览加载失败'
   }
 }
 
@@ -151,7 +167,10 @@ function formatDate(value: string): string {
   }).format(new Date(value))
 }
 
-onMounted(load)
+onMounted(() => {
+  void load()
+  void loadAdminData()
+})
 </script>
 
 <template>
@@ -166,6 +185,25 @@ onMounted(load)
       </div>
       <button class="button button-quiet" @click="resetForm">新建用户</button>
     </header>
+
+    <div v-if="overview" class="overview-grid">
+      <article class="overview-card">
+        <span>全部用户</span>
+        <strong>{{ overview.users }}</strong>
+      </article>
+      <article class="overview-card">
+        <span>启用账号</span>
+        <strong>{{ overview.active_users }}</strong>
+      </article>
+      <article class="overview-card">
+        <span>已入库知识</span>
+        <strong>{{ overview.approved_knowledge }}</strong>
+      </article>
+      <article class="overview-card">
+        <span>处理中任务</span>
+        <strong>{{ overview.pending_jobs }}</strong>
+      </article>
+    </div>
 
     <p v-if="errorMessage" class="message message-error" role="alert">
       {{ errorMessage }}
@@ -350,6 +388,22 @@ onMounted(load)
         </div>
       </div>
     </div>
+
+    <div v-if="recentJobs.length" class="panel recent-jobs">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Task monitor</p>
+          <h2>最近入库任务</h2>
+        </div>
+      </div>
+      <div class="recent-job-list">
+        <div v-for="job in recentJobs" :key="job.id">
+          <span>#{{ job.id }} · 用户 {{ job.user_id }}</span>
+          <strong>{{ job.original_name || '粘贴文本' }}</strong>
+          <span>{{ job.stage }} · {{ job.progress }}%</span>
+        </div>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -391,6 +445,59 @@ onMounted(load)
   grid-template-columns: minmax(290px, 0.76fr) minmax(0, 1.5fr);
   gap: 20px;
   align-items: start;
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.overview-card {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.overview-card span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.overview-card strong {
+  font-size: 30px;
+  letter-spacing: -0.04em;
+}
+
+.recent-jobs {
+  margin-top: 20px;
+}
+
+.recent-job-list {
+  display: grid;
+  gap: 7px;
+}
+
+.recent-job-list div {
+  display: grid;
+  grid-template-columns: 160px 1fr 140px;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 9px;
+  background: #faf9f4;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.recent-job-list strong {
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .panel {
@@ -580,6 +687,10 @@ td {
   .user-form {
     position: static;
   }
+
+  .overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 620px) {
@@ -594,6 +705,14 @@ td {
 
   .panel {
     padding: 18px;
+  }
+
+  .overview-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .recent-job-list div {
+    grid-template-columns: 1fr;
   }
 }
 </style>

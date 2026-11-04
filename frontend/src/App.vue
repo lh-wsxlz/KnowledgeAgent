@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 
+import NotificationCenter from '@/components/NotificationCenter.vue'
 import { useAuthStore } from '@/stores'
 
 const auth = useAuthStore()
@@ -25,12 +26,16 @@ async function handleLogout() {
 
       <nav class="app-nav" aria-label="主导航">
         <RouterLink :to="{ name: 'home' }">主页</RouterLink>
+        <RouterLink :to="{ name: 'knowledge' }">知识库</RouterLink>
+        <RouterLink :to="{ name: 'assistant' }">AI 助手</RouterLink>
+        <RouterLink :to="{ name: 'wrong-questions' }">错题本</RouterLink>
         <RouterLink v-if="auth.user.is_admin" :to="{ name: 'users' }">
           用户管理
         </RouterLink>
       </nav>
 
       <div class="app-account">
+        <NotificationCenter />
         <span class="app-email">{{ auth.user.email }}</span>
         <button class="button button-quiet button-small" @click="handleLogout">
           退出

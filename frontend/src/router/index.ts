@@ -30,6 +30,24 @@ const router = createRouter({
       meta: { requiresAuth: true, requiresAdmin: true },
     },
     {
+      path: '/knowledge',
+      name: 'knowledge',
+      component: () => import('@/view/Knowledge.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/assistant',
+      name: 'assistant',
+      component: () => import('@/view/Assistant.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/wrong-questions',
+      name: 'wrong-questions',
+      component: () => import('@/view/WrongQuestions.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/:pathMatch(.*)*',
       redirect: '/',
     },

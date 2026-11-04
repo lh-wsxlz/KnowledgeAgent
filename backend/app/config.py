@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     DB_HOST: str = "127.0.0.1"
     DB_PORT: int = 3306
     DB_USER: str = "root"
-    DB_PASSWORD: str = "012693"
+    DB_PASSWORD: str = ""
     DB_NAME: str = "knowledge_agent"
 
     @property
@@ -68,6 +68,15 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     OPENAI_BASE_URL: str = ""
     OPENAI_MODEL: str = ""
+    OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
+    AI_REQUEST_TIMEOUT: float = 120
+
+    UPLOAD_DIR: Path = BACKEND_DIR / "storage" / "uploads"
+    MAX_UPLOAD_BYTES: int = 20 * 1024 * 1024
+    CHUNK_SIZE: int = 2400
+    CHUNK_OVERLAP: int = 200
+    AI_REVIEW_CONCURRENCY: int = 3
+    AI_REVIEW_MAX_TOKENS: int = 3000
 
 
 settings = Settings()

@@ -1,4 +1,8 @@
+export * from './admin'
+export * from './assistant'
 export * from './auth'
 export { ApiError, apiClient } from './http'
+export * from './knowledge'
+export * from './notifications'
 export * from './types'
 export * from './users'

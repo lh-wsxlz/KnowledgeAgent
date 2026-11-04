@@ -4,9 +4,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, users
+from app.api import admin, assistant, auth, knowledge, notifications, users
 from app.config import settings
 from app.database import engine, init_db
+from app.services.ai_client import close_client
 
 
 logger = logging.getLogger(__name__)
@@ -21,9 +22,11 @@ async def lifespan(_: FastAPI):
     await init_db()
     logger.info("数据库初始化完成")
     print("[lifespan]:初始化完毕")
-    yield
-
-    await engine.dispose()
+    try:
+        yield
+    finally:
+        await close_client()
+        await engine.dispose()
 
 
 app = FastAPI(
@@ -42,6 +45,10 @@ app.add_middleware(
 
 app.include_router(auth.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
+app.include_router(knowledge.router, prefix="/api")
+app.include_router(assistant.router, prefix="/api")
+app.include_router(notifications.router, prefix="/api")
+app.include_router(admin.router, prefix="/api")
 
 
 @app.get("/api/health", tags=["system"])

@@ -20,7 +20,7 @@ const errorMessage = ref('')
 const registered = computed(() => route.query.registered === '1')
 const redirectPath = computed(() => {
   const redirect = route.query.redirect
-  return typeof redirect === 'string' && redirect.startsWith('/') ? redirect : '/'
+  return typeof redirect === 'string' && redirect.startsWith('/') ? redirect : '/knowledge'
 })
 
 async function submit() {
