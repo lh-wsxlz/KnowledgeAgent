@@ -56,23 +56,140 @@ def parse_json_object(content: str) -> dict[str, Any]:
     return value
 
 
-async def chat_json(system: str, user: str) -> dict[str, Any]:
+class AIJSONError(ValueError):
+    def __init__(self, message: str, raw_content: str) -> None:
+        super().__init__(message)
+        self.raw_content = raw_content
+
+
+def _message_content(message: dict[str, Any]) -> str:
+    content = message.get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(
+             str(part.get("text", ""))
+            for part in content
+            if isinstance(part, dict)
+        )
+    return ""
+
+
+def empty_usage() -> dict[str, int]:
+    return {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "calls": 0,
+    }
+
+
+def _record_usage(
+    usage: dict[str, int] | None,
+    payload: dict[str, Any],
+) -> None:
+    if usage is None:
+        return
+    source = payload.get("usage") or {}
+    prompt_tokens = int(source.get("prompt_tokens", source.get("input_tokens", 0)) or 0)
+    completion_tokens = int(
+        source.get("completion_tokens", source.get("output_tokens", 0)) or 0
+    )
+    total_tokens = int(source.get("total_tokens", prompt_tokens + completion_tokens) or 0)
+    usage["prompt_tokens"] += prompt_tokens
+    usage["completion_tokens"] += completion_tokens
+    usage["total_tokens"] += total_tokens
+    usage["calls"] += 1
+
+
+async def _chat_completion(
+    messages: list[dict[str, str]],
+    *,
+    temperature: float,
+    usage: dict[str, int] | None = None,
+) -> tuple[str, str | None]:
     response = await get_client().post(
         _endpoint("chat/completions"),
         headers=_headers(),
         json={
             "model": settings.OPENAI_MODEL,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-            "temperature": 0.2,
+            "messages": messages,
+            "temperature": temperature,
             "max_tokens": settings.AI_REVIEW_MAX_TOKENS,
         },
     )
     response.raise_for_status()
-    content = response.json()["choices"][0]["message"]["content"]
-    return parse_json_object(content)
+    payload = response.json()
+    _record_usage(usage, payload)
+    choice = payload["choices"][0]
+    return _message_content(choice.get("message") or {}), choice.get("finish_reason")
+
+
+async def chat_json(
+    system: str,
+    user: str,
+    *,
+    usage: dict[str, int] | None = None,
+) -> dict[str, Any]:
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ]
+    content, finish_reason = await _chat_completion(
+        messages,
+        temperature=0.2,
+        usage=usage,
+    )
+    try:
+        return parse_json_object(content)
+    except (ValueError, json.JSONDecodeError) as first_error:
+        if finish_reason == "length":
+            raise AIJSONError(
+                "模型输出达到 max_tokens 上限，JSON 被截断",
+                content,
+            ) from first_error
+        repair_messages = [
+            {
+                "role": "system",
+                "content": (
+                    f"{system}\n"
+                    "即使输入是一道问题，也不要回答问题。你的唯一任务是审核并输出 JSON。"
+                    "必须严格输出一个 JSON 对象，不能输出解释、Markdown 或任何前后缀。"
+                ),
+            },
+            {"role": "user", "content": user},
+        ]
+        if content.strip():
+            repair_messages.extend(
+                [
+                    {"role": "assistant", "content": content[:6000]},
+                    {
+                        "role": "user",
+                        "content": (
+                            "上面的响应不符合格式或可能被截断。请重新完成原任务，"
+                            "严格按照原系统提示要求的完整 JSON 字段输出。"
+                        ),
+                    },
+                ]
+            )
+        repaired, repaired_finish = await _chat_completion(
+            repair_messages,
+            temperature=0,
+            usage=usage,
+        )
+        try:
+            return parse_json_object(repaired)
+        except (ValueError, json.JSONDecodeError) as second_error:
+            raw = repaired or content
+            preview = raw.strip().replace("\n", " ")[:300]
+            raise AIJSONError(
+                (
+                    f"模型连续两次未返回有效 JSON；"
+                    f"finish_reason={repaired_finish or finish_reason or 'unknown'}；"
+                    f"模型内容开头：{preview or '<empty>'}"
+                ),
+                raw,
+            ) from second_error
 
 
 async def chat_text(messages: list[dict[str, str]], temperature: float = 0.3) -> str:

@@ -1,11 +1,39 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import NotificationCenter from '@/components/NotificationCenter.vue'
+import { getKnowledgeDashboard } from '@/api'
 import { useAuthStore } from '@/stores'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
+const reviewCount = ref(0)
+const activeJobCount = ref(0)
+let summaryTimer: number | undefined
+
+async function refreshSummary() {
+  if (!auth.user) {
+    reviewCount.value = 0
+    activeJobCount.value = 0
+    return
+  }
+  try {
+    const dashboard = await getKnowledgeDashboard()
+    reviewCount.value = dashboard.pending_review
+    activeJobCount.value = dashboard.active_jobs
+  } catch {
+    reviewCount.value = 0
+    activeJobCount.value = 0
+  }
+}
+
+watch(() => [auth.user?.id, route.fullPath], refreshSummary, { immediate: true })
+onMounted(() => {
+  summaryTimer = window.setInterval(refreshSummary, 8000)
+})
+onBeforeUnmount(() => window.clearInterval(summaryTimer))
 
 async function handleLogout() {
   try {
@@ -27,6 +55,18 @@ async function handleLogout() {
       <nav class="app-nav" aria-label="主导航">
         <RouterLink :to="{ name: 'home' }">主页</RouterLink>
         <RouterLink :to="{ name: 'knowledge' }">知识库</RouterLink>
+        <RouterLink :to="{ name: 'types' }">类型</RouterLink>
+        <RouterLink
+          v-if="activeJobCount"
+          class="ai-status"
+          :to="{ name: 'knowledge' }"
+        >
+          AI 处理中 {{ activeJobCount }}
+        </RouterLink>
+        <RouterLink :to="{ name: 'review' }">
+          待审核
+          <span v-if="reviewCount" class="nav-badge">{{ reviewCount }}</span>
+        </RouterLink>
         <RouterLink :to="{ name: 'assistant' }">AI 助手</RouterLink>
         <RouterLink :to="{ name: 'wrong-questions' }">错题本</RouterLink>
         <RouterLink v-if="auth.user.is_admin" :to="{ name: 'users' }">
@@ -114,6 +154,24 @@ async function handleLogout() {
 .app-nav a.router-link-active {
   background: var(--accent-soft);
   color: var(--accent-strong);
+}
+
+.nav-badge {
+  display: inline-grid;
+  min-width: 17px;
+  height: 17px;
+  margin-left: 4px;
+  padding: 0 4px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 9px;
+}
+
+.app-nav a.ai-status {
+  background: #f7efdc;
+  color: #775a20;
 }
 
 .app-account {

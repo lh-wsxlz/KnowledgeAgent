@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 
 import {
   ApiError,
   answerQuizQuestion,
+  confirmAgentAction,
   createChatSession,
   getChatSession,
   getQuestionExplanation,
   listChatSessions,
   nextQuizQuestion,
+  rejectAgentAction,
+  sendAgentMessage,
   streamRetrievalMessage,
+  type AgentAction,
   type ChatMessage,
   type ChatSession,
   type QuizAnswerResult,
@@ -19,6 +24,7 @@ import {
 const sessions = ref<ChatSession[]>([])
 const activeSession = ref<ChatSession | null>(null)
 const messages = ref<ChatMessage[]>([])
+const route = useRoute()
 const loading = ref(false)
 const errorMessage = ref('')
 const input = ref('')
@@ -71,14 +77,14 @@ async function loadSessions() {
     if (sessions.value[0]) {
       await loadSession(sessions.value[0])
     } else {
-      await startSession('retrieval')
+      await startSession('agent')
     }
   } catch (error) {
     errorMessage.value = errorText(error, '会话列表加载失败')
   }
 }
 
-async function startSession(mode: 'retrieval' | 'quiz') {
+async function startSession(mode: 'retrieval' | 'quiz' | 'agent') {
   try {
     const session = await createChatSession(mode)
     sessions.value = [session, ...sessions.value]
@@ -91,7 +97,7 @@ async function startSession(mode: 'retrieval' | 'quiz') {
   }
 }
 
-async function switchMode(mode: 'retrieval' | 'quiz') {
+async function switchMode(mode: 'retrieval' | 'quiz' | 'agent') {
   if (currentMode.value === mode && activeSession.value) return
   const existing = sessions.value.find((item) => item.mode === mode)
   if (existing) {
@@ -101,7 +107,29 @@ async function switchMode(mode: 'retrieval' | 'quiz') {
   }
 }
 
+async function sendAgent() {
+  const content = input.value.trim()
+  if (!content || !activeSession.value || streaming.value) return
+  input.value = ''
+  streaming.value = true
+  errorMessage.value = ''
+  try {
+    await sendAgentMessage(activeSession.value.id, content)
+    const detail = await getChatSession(activeSession.value.id)
+    messages.value = detail.messages
+    await scrollToBottom()
+  } catch (error) {
+    errorMessage.value = errorText(error, 'Agent 操作失败')
+  } finally {
+    streaming.value = false
+  }
+}
+
 async function sendMessage() {
+  if (currentMode.value === 'agent') {
+    await sendAgent()
+    return
+  }
   const content = input.value.trim()
   if (!content || !activeSession.value || streaming.value) return
   errorMessage.value = ''
@@ -151,6 +179,51 @@ async function sendMessage() {
   } finally {
     streaming.value = false
     await scrollToBottom()
+  }
+}
+
+function agentAction(message: ChatMessage): AgentAction | null {
+  const extra = message.extra
+  if (!extra || extra.kind !== 'agent' || extra.result_type !== 'pending_action') {
+    return null
+  }
+  return (extra.action as AgentAction | null) || null
+}
+
+function actionSummary(message: ChatMessage): string {
+  return agentAction(message)?.summary || ''
+}
+
+function actionStatus(message: ChatMessage): string {
+  return agentAction(message)?.status || ''
+}
+
+async function confirmAction(message: ChatMessage) {
+  const action = agentAction(message)
+  if (!action) return
+  try {
+    const result = await confirmAgentAction(action.id)
+    action.status = result.status
+    action.result = result.result
+  } catch (error) {
+    errorMessage.value = errorText(error, '执行 Agent 动作失败')
+    if (activeSession.value) {
+      messages.value = (await getChatSession(activeSession.value.id)).messages
+    }
+  }
+}
+
+async function rejectAction(message: ChatMessage) {
+  const action = agentAction(message)
+  if (!action) return
+  try {
+    const result = await rejectAgentAction(action.id)
+    action.status = result.status
+  } catch (error) {
+    errorMessage.value = errorText(error, '取消 Agent 动作失败')
+    if (activeSession.value) {
+      messages.value = (await getChatSession(activeSession.value.id)).messages
+    }
   }
 }
 
@@ -213,7 +286,12 @@ async function showExplanation() {
   }
 }
 
-onMounted(loadSessions)
+onMounted(async () => {
+  await loadSessions()
+  if (route.query.mode === 'agent') {
+    await switchMode('agent')
+  }
+})
 </script>
 
 <template>
@@ -227,6 +305,9 @@ onMounted(loadSessions)
         新建会话
       </button>
       <div class="mode-tabs">
+        <button :class="{ active: currentMode === 'agent' }" @click="switchMode('agent')">
+          Agent
+        </button>
         <button
           :class="{ active: currentMode === 'retrieval' }"
           @click="switchMode('retrieval')"
@@ -245,7 +326,15 @@ onMounted(loadSessions)
           @click="loadSession(session)"
         >
           <strong>{{ session.title }}</strong>
-          <span>{{ session.mode === 'retrieval' ? '检索' : '答题' }}</span>
+          <span>
+            {{
+              session.mode === 'agent'
+                ? 'Agent'
+                : session.mode === 'retrieval'
+                  ? '检索'
+                  : '答题'
+            }}
+          </span>
         </button>
       </div>
       <RouterLink class="wrong-link" :to="{ name: 'wrong-questions' }">
@@ -257,7 +346,13 @@ onMounted(loadSessions)
       <header class="chat-heading">
         <div>
           <p class="eyebrow">
-            {{ currentMode === 'retrieval' ? 'Retrieval mode' : 'Quiz mode' }}
+            {{
+              currentMode === 'agent'
+                ? 'Agent workspace'
+                : currentMode === 'retrieval'
+                  ? 'Retrieval mode'
+                  : 'Quiz mode'
+            }}
           </p>
           <h1>{{ activeSession?.title || 'AI 助手' }}</h1>
         </div>
@@ -269,9 +364,11 @@ onMounted(loadSessions)
         <div v-if="loading" class="chat-empty">正在加载会话…</div>
         <div v-else-if="messages.length === 0 && !question" class="chat-empty">
           {{
-            currentMode === 'retrieval'
-              ? '询问你的知识库，回答会尽量引用你的知识条目。'
-              : '开始一道新题，AI 会从你的知识库中选择内容。'
+            currentMode === 'agent'
+              ? '直接告诉 Agent 要查、录入、整理或管理什么。'
+              : currentMode === 'retrieval'
+                ? '询问你的知识库，回答会尽量引用你的知识条目。'
+                : '开始一道新题，AI 会从你的知识库中选择内容。'
           }}
         </div>
         <article
@@ -284,6 +381,36 @@ onMounted(loadSessions)
             <span v-for="citation in message.citations" :key="citation.id">
               知识#{{ citation.id }} · {{ citation.title }}
             </span>
+          </div>
+          <div
+            v-if="message.extra?.kind === 'agent' && message.extra?.result_type === 'pending_action'"
+            class="agent-action"
+          >
+            <strong>需要确认</strong>
+            <p>{{ actionSummary(message) }}</p>
+            <div
+              v-if="actionStatus(message) === 'pending_confirmation'"
+            >
+              <button class="button button-primary button-small" @click="confirmAction(message)">
+                确认执行
+              </button>
+              <button class="button button-quiet button-small" @click="rejectAction(message)">
+                取消
+              </button>
+            </div>
+            <span v-else>
+              状态：{{ actionStatus(message) }}
+            </span>
+          </div>
+          <div v-if="message.extra?.result_type === 'job_started'" class="agent-result-actions">
+            <RouterLink class="button button-quiet button-small" :to="{ name: 'knowledge' }">
+              查看任务
+            </RouterLink>
+          </div>
+          <div v-if="message.extra?.result_type === 'navigate' && message.extra?.target === 'quiz'" class="agent-result-actions">
+            <button class="button button-quiet button-small" @click="switchMode('quiz')">
+              进入提问模式
+            </button>
           </div>
         </article>
 
@@ -345,7 +472,7 @@ onMounted(loadSessions)
       </div>
 
       <form
-        v-if="currentMode === 'retrieval'"
+        v-if="currentMode !== 'quiz'"
         class="chat-composer"
         @submit.prevent="sendMessage"
       >
@@ -353,11 +480,15 @@ onMounted(loadSessions)
           v-model="input"
           class="control textarea"
           rows="2"
-          placeholder="向你的知识库提问"
+          :placeholder="
+            currentMode === 'agent'
+              ? '告诉 Agent 你要做什么，例如：录入知识、查找相似内容、删除类型'
+              : '向你的知识库提问'
+          "
           @keydown.enter.exact.prevent="sendMessage"
         ></textarea>
         <button class="button button-primary" :disabled="streaming || !input.trim()">
-          {{ streaming ? '回答中…' : '发送' }}
+          {{ streaming ? '处理中…' : currentMode === 'agent' ? '交给 Agent' : '发送' }}
         </button>
       </form>
       <div v-else class="chat-composer quiz-composer">
@@ -421,7 +552,7 @@ onMounted(loadSessions)
 
 .mode-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 4px;
   padding: 4px;
   border-radius: 11px;
@@ -573,6 +704,32 @@ onMounted(loadSessions)
   background: var(--accent-soft);
   color: var(--accent-strong);
   font-size: 10px;
+}
+
+.agent-action {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid #e2ca94;
+  border-radius: 10px;
+  background: #fff8e9;
+  color: #6d5528;
+  font-size: 12px;
+}
+
+.agent-action p {
+  margin: 0;
+  color: #806b3f;
+}
+
+.agent-action > div {
+  display: flex;
+  gap: 7px;
+}
+
+.agent-result-actions {
+  margin-top: 9px;
 }
 
 .question-card {

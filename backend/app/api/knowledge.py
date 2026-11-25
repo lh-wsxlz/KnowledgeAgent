@@ -1,3 +1,4 @@
+import json
 import math
 import uuid
 from datetime import date, datetime, time, timedelta
@@ -14,7 +15,6 @@ from fastapi import (
     status,
 )
 from sqlalchemy import func, or_, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
@@ -24,25 +24,36 @@ from app.database import get_db
 from app.models.knowledge import (
     IngestJob,
     IngestJobEvent,
-    KnowledgeCategory,
+    KnowledgeEntryTag,
     KnowledgeItem,
+    KnowledgeQueryLink,
+    KnowledgeTag,
     KnowledgeType,
 )
 from app.models.users import User, utc_now
 from app.schemas.knowledge import (
-    CategoryCreate,
-    CategoryOut,
+    DashboardOut,
     IngestJobOut,
     IngestJobEventOut,
     JobDetailOut,
     KnowledgeListOut,
     KnowledgeOut,
+    KnowledgeQueryLinkOut,
     KnowledgeTypeCreate,
+    KnowledgeTypeMove,
     KnowledgeTypeOut,
+    KnowledgeTypeTreeOut,
+    KnowledgeTypeUpdate,
     KnowledgeUpdate,
     RevisionRequest,
     TextIngestInput,
+    TypeMergeInput,
+    TypeDeleteImpactOut,
+    TypeDeleteInput,
+    TypeSuggestionOut,
+    TypeSuggestionResponse,
 )
+from app.services.ai_client import chat_json
 from app.services.events import stream_job_events
 from app.services.files import SUPPORTED_SUFFIXES
 from app.services.knowledge_pipeline import (
@@ -51,22 +62,17 @@ from app.services.knowledge_pipeline import (
     run_revision_job,
     start_background,
 )
+from app.services.taxonomy import (
+    MAX_TYPE_DEPTH,
+    ensure_type_path,
+    get_owned_type,
+    move_type_node,
+    normalize_text,
+    normalize_type_name,
+)
 
 
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])
-
-
-async def _category_for_user(
-    db: AsyncSession,
-    category_id: int | None,
-    user_id: int,
-) -> KnowledgeCategory | None:
-    if category_id is None:
-        return None
-    category = await db.get(KnowledgeCategory, category_id)
-    if not category or category.user_id != user_id:
-        raise HTTPException(status_code=404, detail="类别不存在")
-    return category
 
 
 async def _type_for_user(
@@ -89,41 +95,147 @@ async def _owned_job(db: AsyncSession, job_id: int, user_id: int) -> IngestJob:
     return job
 
 
-@router.get("/categories", response_model=list[CategoryOut])
-async def list_categories(
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> list[KnowledgeCategory]:
-    return list(
+def _clean_strings(values: list[str], limit: int) -> list[str]:
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for value in values:
+        text = value.strip()[:limit]
+        normalized = normalize_text(text)
+        if normalized and normalized not in seen:
+            seen.add(normalized)
+            cleaned.append(text)
+    return cleaned
+
+
+async def _replace_tags(
+    db: AsyncSession,
+    entry_id: int,
+    user_id: int,
+    tags: list[str] | None,
+) -> None:
+    from sqlalchemy import delete
+
+    if tags is not None:
+        await db.execute(
+            delete(KnowledgeEntryTag).where(KnowledgeEntryTag.entry_id == entry_id)
+        )
+        for name in _clean_strings(tags, 50):
+            tag = await db.scalar(
+                select(KnowledgeTag).where(
+                    KnowledgeTag.user_id == user_id,
+                    KnowledgeTag.name == name,
+                )
+            )
+            if not tag:
+                tag = KnowledgeTag(user_id=user_id, name=name)
+                db.add(tag)
+                await db.flush()
+            db.add(KnowledgeEntryTag(entry_id=entry_id, tag_id=tag.id))
+
+
+async def _knowledge_outputs(
+    db: AsyncSession,
+    items: list[KnowledgeItem],
+) -> list[KnowledgeOut]:
+    if not items:
+        return []
+    item_ids = [item.id for item in items]
+    query_link_rows = list(
         (
             await db.scalars(
-                select(KnowledgeCategory)
-                .where(KnowledgeCategory.user_id == user.id)
-                .order_by(KnowledgeCategory.name)
+                select(KnowledgeQueryLink)
+                .where(KnowledgeQueryLink.entry_id.in_(item_ids))
+                .order_by(KnowledgeQueryLink.last_seen_at.desc())
             )
         ).all()
     )
+    links_by_entry: dict[int, list[KnowledgeQueryLink]] = {}
+    for link in query_link_rows:
+        links_by_entry.setdefault(link.entry_id, []).append(link)
+    tag_rows = list(
+        (
+            await db.execute(
+                select(KnowledgeEntryTag.entry_id, KnowledgeTag.name)
+                .join(KnowledgeTag, KnowledgeTag.id == KnowledgeEntryTag.tag_id)
+                .where(KnowledgeEntryTag.entry_id.in_(item_ids))
+            )
+        ).all()
+    )
+    tags_by_entry: dict[int, list[str]] = {}
+    for entry_id, tag_name in tag_rows:
+        tags_by_entry.setdefault(entry_id, []).append(tag_name)
+    type_ids = {item.type_id for item in items if item.type_id is not None}
+    type_paths: dict[int, str] = {}
+    if type_ids:
+        type_paths = {
+            kind.id: kind.path
+            for kind in (
+                await db.scalars(
+                    select(KnowledgeType).where(KnowledgeType.id.in_(type_ids))
+                )
+            ).all()
+        }
+    return [
+        KnowledgeOut(
+            id=item.id,
+            source_job_id=item.source_job_id,
+            type_id=item.type_id,
+            type_path=type_paths.get(item.type_id) if item.type_id else None,
+            suggested_type_path=item.suggested_type_path,
+            type_confidence=item.type_confidence,
+            type_reason=item.type_reason,
+            title=item.title,
+            query_links=[
+                KnowledgeQueryLinkOut.model_validate(link)
+                for link in links_by_entry.get(item.id, [])
+            ],
+            tags=tags_by_entry.get(item.id, []),
+            content=item.content,
+            content_format=item.content_format,
+            summary=item.summary,
+            status=item.status,
+            ai_notes=item.ai_notes,
+            created_at=item.created_at,
+            updated_at=item.updated_at,
+        )
+        for item in items
+    ]
 
 
-@router.post(
-    "/categories",
-    response_model=CategoryOut,
-    status_code=status.HTTP_201_CREATED,
-)
-async def create_category(
-    payload: CategoryCreate,
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> KnowledgeCategory:
-    category = KnowledgeCategory(user_id=user.id, name=payload.name.strip())
-    db.add(category)
-    try:
-        await db.commit()
-        await db.refresh(category)
-    except IntegrityError:
-        await db.rollback()
-        raise HTTPException(status_code=409, detail="类别已存在")
-    return category
+async def _entry_search_text_map(
+    db: AsyncSession,
+    items: list[KnowledgeItem],
+) -> dict[int, str]:
+    if not items:
+        return {}
+    item_ids = [item.id for item in items]
+    query_links = list(
+        (
+            await db.scalars(
+                select(KnowledgeQueryLink).where(
+                    KnowledgeQueryLink.entry_id.in_(item_ids)
+                )
+            )
+        ).all()
+    )
+    tags = list(
+        (
+            await db.execute(
+                select(KnowledgeEntryTag.entry_id, KnowledgeTag.name)
+                .join(KnowledgeTag, KnowledgeTag.id == KnowledgeEntryTag.tag_id)
+                .where(KnowledgeEntryTag.entry_id.in_(item_ids))
+            )
+        ).all()
+    )
+    result = {
+        item.id: "\n".join([item.title or "", item.content])
+        for item in items
+    }
+    for link in query_links:
+        result[link.entry_id] += f"\n{link.question_text}"
+    for entry_id, tag_name in tags:
+        result[entry_id] += f"\n{tag_name}"
+    return result
 
 
 @router.get("/types", response_model=list[KnowledgeTypeOut])
@@ -136,10 +248,48 @@ async def list_types(
             await db.scalars(
                 select(KnowledgeType)
                 .where(KnowledgeType.user_id == user.id)
-                .order_by(KnowledgeType.name)
+                .order_by(KnowledgeType.path)
             )
         ).all()
     )
+
+
+@router.get("/types/tree", response_model=list[KnowledgeTypeTreeOut])
+async def type_tree(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    rows = list(
+        (
+            await db.scalars(
+                select(KnowledgeType)
+                .where(KnowledgeType.user_id == user.id)
+                .order_by(KnowledgeType.path)
+            )
+        ).all()
+    )
+    nodes = {
+        kind.id: {
+            "id": kind.id,
+            "parent_id": kind.parent_id,
+            "name": kind.name,
+            "path": kind.path,
+            "description": kind.description,
+            "depth": kind.depth,
+            "created_by_ai": kind.created_by_ai,
+            "created_at": kind.created_at,
+            "children": [],
+        }
+        for kind in rows
+    }
+    roots: list[dict] = []
+    for kind in rows:
+        node = nodes[kind.id]
+        if kind.parent_id and kind.parent_id in nodes:
+            nodes[kind.parent_id]["children"].append(node)
+        else:
+            roots.append(node)
+    return roots
 
 
 @router.post(
@@ -152,19 +302,341 @@ async def create_type(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> KnowledgeType:
-    kind = KnowledgeType(
-        user_id=user.id,
-        name=payload.name.strip(),
-        created_by_ai=False,
+    name = normalize_type_name(payload.name)
+    if not name:
+        raise HTTPException(status_code=422, detail="类型名称不能为空")
+    parent = await _type_for_user(db, payload.parent_id, user.id)
+    if parent and parent.depth >= MAX_TYPE_DEPTH - 1:
+        raise HTTPException(status_code=400, detail="类型最多支持三层")
+    path_parts = (
+        [
+            normalize_type_name(segment)
+            for segment in payload.path[:MAX_TYPE_DEPTH]
+            if normalize_type_name(segment)
+        ]
+        if payload.path
+        else ([*parent.path.split("/"), name] if parent else [name])
     )
-    db.add(kind)
-    try:
-        await db.commit()
-        await db.refresh(kind)
-    except IntegrityError:
-        await db.rollback()
+    if not path_parts:
+        raise HTTPException(status_code=422, detail="类型路径不能为空")
+    path = "/".join(path_parts)
+    existing = await db.scalar(
+        select(KnowledgeType).where(
+            KnowledgeType.user_id == user.id,
+            KnowledgeType.path == path,
+        )
+    )
+    if existing:
         raise HTTPException(status_code=409, detail="知识类型已存在")
+    kind = await ensure_type_path(
+        db,
+        user.id,
+        path_parts,
+        description=payload.description,
+    )
+    if not kind:
+        raise HTTPException(status_code=422, detail="类型路径无效")
+    await db.commit()
+    await db.refresh(kind)
     return kind
+
+
+@router.patch("/types/{type_id}", response_model=KnowledgeTypeOut)
+async def update_type(
+    type_id: int,
+    payload: KnowledgeTypeUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> KnowledgeType:
+    kind = await _type_for_user(db, type_id, user.id)
+    if not kind:
+        raise HTTPException(status_code=404, detail="类型不存在")
+    parent = await db.get(KnowledgeType, kind.parent_id) if kind.parent_id else None
+    try:
+        kind = await move_type_node(
+            db,
+            user.id,
+            kind,
+            parent=parent,
+            new_name=payload.name or kind.name,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    if payload.description is not None:
+        kind.description = payload.description
+    await db.commit()
+    await db.refresh(kind)
+    return kind
+
+
+@router.post("/types/{type_id}/move", response_model=KnowledgeTypeOut)
+async def move_type(
+    type_id: int,
+    payload: KnowledgeTypeMove,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> KnowledgeType:
+    kind = await _type_for_user(db, type_id, user.id)
+    if not kind:
+        raise HTTPException(status_code=404, detail="类型不存在")
+    parent = await _type_for_user(db, payload.parent_id, user.id)
+    try:
+        kind = await move_type_node(
+            db,
+            user.id,
+            kind,
+            parent=parent,
+            new_name=kind.name,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    await db.commit()
+    await db.refresh(kind)
+    return kind
+
+
+@router.delete("/types/{type_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_type(
+    type_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    kind = await _type_for_user(db, type_id, user.id)
+    if not kind:
+        raise HTTPException(status_code=404, detail="类型不存在")
+    if await db.scalar(
+        select(KnowledgeType.id).where(KnowledgeType.parent_id == kind.id).limit(1)
+    ):
+        raise HTTPException(status_code=409, detail="请先移动或删除子类型")
+    if await db.scalar(
+        select(KnowledgeItem.id).where(KnowledgeItem.type_id == kind.id).limit(1)
+    ):
+        raise HTTPException(status_code=409, detail="该类型仍有关联知识")
+    await db.delete(kind)
+    await db.commit()
+
+
+@router.get("/types/{type_id}/delete-impact", response_model=TypeDeleteImpactOut)
+async def type_delete_impact(
+    type_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> TypeDeleteImpactOut:
+    kind = await _type_for_user(db, type_id, user.id)
+    if not kind:
+        raise HTTPException(status_code=404, detail="类型不存在")
+    knowledge_count = int(
+        await db.scalar(
+            select(func.count())
+            .select_from(KnowledgeItem)
+            .where(
+                KnowledgeItem.type_id == kind.id,
+                KnowledgeItem.deleted_at.is_(None),
+            )
+        )
+        or 0
+    )
+    child_count = int(
+        await db.scalar(
+            select(func.count())
+            .select_from(KnowledgeType)
+            .where(KnowledgeType.parent_id == kind.id)
+        )
+        or 0
+    )
+    samples = list(
+        (
+            await db.scalars(
+                select(KnowledgeItem)
+                .where(
+                    KnowledgeItem.type_id == kind.id,
+                    KnowledgeItem.deleted_at.is_(None),
+                )
+                .limit(5)
+            )
+        ).all()
+    )
+    sample_titles: list[str] = []
+    for item in samples:
+        if item.title:
+            sample_titles.append(item.title)
+            continue
+        question = await db.scalar(
+            select(KnowledgeQueryLink.question_text)
+            .where(KnowledgeQueryLink.entry_id == item.id)
+            .limit(1)
+        )
+        sample_titles.append(question or f"知识 {item.id}")
+    return TypeDeleteImpactOut(
+        type_id=kind.id,
+        path=kind.path,
+        knowledge_count=knowledge_count,
+        child_count=child_count,
+        sample_titles=sample_titles,
+    )
+
+
+@router.post("/types/{type_id}/delete", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_type_with_strategy(
+    type_id: int,
+    payload: TypeDeleteInput,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    kind = await _type_for_user(db, type_id, user.id)
+    if not kind:
+        raise HTTPException(status_code=404, detail="类型不存在")
+    parent = await db.get(KnowledgeType, kind.parent_id) if kind.parent_id else None
+    children = list(
+        (
+            await db.scalars(
+                select(KnowledgeType).where(KnowledgeType.parent_id == kind.id)
+            )
+        ).all()
+    )
+    for child in children:
+        try:
+            await move_type_node(
+                db,
+                user.id,
+                child,
+                parent=parent,
+                new_name=child.name,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+
+    target_type_id = None
+    if payload.knowledge_action == "move":
+        target = await _type_for_user(db, payload.target_type_id, user.id)
+        if not target or target.id == kind.id:
+            raise HTTPException(status_code=422, detail="请选择有效的目标类型")
+        target_type_id = target.id
+    await db.execute(
+        KnowledgeItem.__table__.update()
+        .where(KnowledgeItem.type_id == kind.id)
+        .values(type_id=target_type_id)
+    )
+    await db.delete(kind)
+    await db.commit()
+
+
+@router.post("/types/merge", response_model=KnowledgeTypeOut)
+async def merge_types(
+    payload: TypeMergeInput,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> KnowledgeType:
+    source = await _type_for_user(db, payload.source_id, user.id)
+    target = await _type_for_user(db, payload.target_id, user.id)
+    if not source or not target:
+        raise HTTPException(status_code=404, detail="类型不存在")
+    if source.id == target.id:
+        raise HTTPException(status_code=400, detail="不能合并到自身")
+    if target.path.startswith(f"{source.path}/"):
+        raise HTTPException(status_code=400, detail="不能合并到源类型的子类型")
+    children = list(
+        (
+            await db.scalars(
+                select(KnowledgeType)
+                .where(KnowledgeType.parent_id == source.id)
+                .order_by(KnowledgeType.id)
+            )
+        ).all()
+    )
+    for child in children:
+        try:
+            await move_type_node(
+                db,
+                user.id,
+                child,
+                parent=target,
+                new_name=child.name,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+    await db.execute(
+        KnowledgeItem.__table__.update()
+        .where(KnowledgeItem.type_id == source.id)
+        .values(type_id=target.id)
+    )
+    await db.delete(source)
+    await db.commit()
+    await db.refresh(target)
+    return target
+
+
+@router.post("/types/suggestions", response_model=TypeSuggestionResponse)
+async def suggest_type_changes(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> TypeSuggestionResponse:
+    kinds = list(
+        (
+            await db.scalars(
+                select(KnowledgeType)
+                .where(KnowledgeType.user_id == user.id)
+                .order_by(KnowledgeType.path)
+            )
+        ).all()
+    )
+    if len(kinds) < 2:
+        return TypeSuggestionResponse()
+    catalog = [
+        {
+            "id": kind.id,
+            "path": kind.path,
+            "description": kind.description,
+            "depth": kind.depth,
+        }
+        for kind in kinds
+    ]
+    result = await chat_json(
+        system=(
+            "TYPE_MAINTENANCE_V1。检查重复或命名不清晰的类型。"
+            "只返回 JSON："
+            '{"suggestions":[{"action":"merge|rename","source_id":整数,'
+            '"target_id":整数或null,"new_name":"仅rename需要","reason":"原因"}]}。'
+            "只提出建议，不执行。没有可靠建议时返回空数组。"
+        ),
+        user=json.dumps(catalog, ensure_ascii=False),
+    )
+    valid_ids = {kind.id for kind in kinds}
+    suggestions: list[TypeSuggestionOut] = []
+    raw = result.get("suggestions")
+    if isinstance(raw, list):
+        for item in raw[:20]:
+            if not isinstance(item, dict):
+                continue
+            action = str(item.get("action") or "")
+            try:
+                source_id = int(item.get("source_id"))
+                target_id = (
+                    int(item["target_id"])
+                    if item.get("target_id") is not None
+                    else None
+                )
+            except (TypeError, ValueError, KeyError):
+                continue
+            if action not in {"merge", "rename"} or source_id not in valid_ids:
+                continue
+            if target_id is not None and target_id not in valid_ids:
+                continue
+            new_name = str(item.get("new_name") or "").strip() or None
+            if action == "merge" and target_id is None:
+                continue
+            if action == "rename" and not new_name:
+                continue
+            suggestions.append(
+                TypeSuggestionOut(
+                    action=action,
+                    source_id=source_id,
+                    target_id=target_id,
+                    new_name=new_name,
+                    reason=str(item.get("reason") or "AI 建议")[:500],
+                )
+            )
+    return TypeSuggestionResponse(suggestions=suggestions)
 
 
 @router.post(
@@ -177,13 +649,12 @@ async def ingest_text(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> IngestJob:
-    await _category_for_user(db, payload.category_id, user.id)
     job = IngestJob(
         user_id=user.id,
-        category_id=payload.category_id,
         kind="text",
         input_text=payload.content,
         title_hint=payload.title,
+        input_tags=_clean_strings(payload.tags, 50),
         instruction=payload.instruction,
     )
     db.add(job)
@@ -201,7 +672,7 @@ async def ingest_text(
 async def ingest_file(
     file: UploadFile = File(...),
     title: str | None = Form(default=None),
-    category_id: int | None = Form(default=None),
+    tags: str | None = Form(default=None),
     instruction: str | None = Form(default=None),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -209,7 +680,6 @@ async def ingest_file(
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in SUPPORTED_SUFFIXES:
         raise HTTPException(status_code=400, detail="仅支持 PDF、DOCX 和 TXT 文件")
-    await _category_for_user(db, category_id, user.id)
 
     data = await file.read(settings.MAX_UPLOAD_BYTES + 1)
     if not data:
@@ -223,12 +693,15 @@ async def ingest_file(
 
     job = IngestJob(
         user_id=user.id,
-        category_id=category_id,
         kind="file",
         original_name=file.filename,
         mime_type=file.content_type,
         stored_path=str(stored_path),
         title_hint=title,
+        input_tags=_clean_strings(
+            [part.strip() for part in (tags or "").replace("，", ",").split(",")],
+            50,
+        ),
         instruction=instruction,
     )
     db.add(job)
@@ -238,9 +711,75 @@ async def ingest_file(
     return job
 
 
+@router.get("/dashboard", response_model=DashboardOut)
+async def dashboard(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> DashboardOut:
+    knowledge_conditions = [
+        KnowledgeItem.user_id == user.id,
+        KnowledgeItem.status == "approved",
+        KnowledgeItem.deleted_at.is_(None),
+    ]
+    recent_items = list(
+        (
+            await db.scalars(
+                select(KnowledgeItem)
+                .where(*knowledge_conditions)
+                .order_by(KnowledgeItem.updated_at.desc())
+                .limit(5)
+            )
+        ).all()
+    )
+    pending_batches = list(
+        (
+            await db.scalars(
+                select(IngestJob)
+                .where(
+                    IngestJob.user_id == user.id,
+                    IngestJob.status == "pending_review",
+                )
+                .order_by(IngestJob.created_at.desc())
+                .limit(10)
+            )
+        ).all()
+    )
+    active_batches = list(
+        (
+            await db.scalars(
+                select(IngestJob)
+                .where(
+                    IngestJob.user_id == user.id,
+                    IngestJob.status.in_(["queued", "processing", "revising"]),
+                )
+                .order_by(IngestJob.created_at.desc())
+                .limit(10)
+            )
+        ).all()
+    )
+    total_knowledge = await db.scalar(
+        select(func.count()).select_from(KnowledgeItem).where(*knowledge_conditions)
+    )
+    question_count = await db.scalar(
+        select(func.count())
+        .select_from(KnowledgeQueryLink)
+        .where(KnowledgeQueryLink.user_id == user.id)
+    )
+    return DashboardOut(
+        total_knowledge=int(total_knowledge or 0),
+        question_count=int(question_count or 0),
+        pending_review=len(pending_batches),
+        active_jobs=len(active_batches),
+        recent_knowledge=await _knowledge_outputs(db, recent_items),
+        pending_batches=[IngestJobOut.model_validate(job) for job in pending_batches],
+        active_batch_list=[IngestJobOut.model_validate(job) for job in active_batches],
+    )
+
+
 @router.get("/jobs", response_model=list[IngestJobOut])
 async def list_ingest_jobs(
     active_only: bool = True,
+    status_filter: str | None = None,
     limit: int = Query(10, ge=1, le=50),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -252,6 +791,8 @@ async def list_ingest_jobs(
                 ["queued", "processing", "revising", "pending_review"]
             )
         )
+    if status_filter:
+        statement = statement.where(IngestJob.status == status_filter)
     return list(
         (
             await db.scalars(
@@ -292,7 +833,7 @@ async def get_job_detail(
     )
     return JobDetailOut(
         job=IngestJobOut.model_validate(job),
-        drafts=[KnowledgeOut.model_validate(item) for item in drafts],
+        drafts=await _knowledge_outputs(db, drafts),
         events=[IngestJobEventOut.model_validate(event) for event in events],
     )
 
@@ -350,6 +891,16 @@ async def approve_job(
         raise HTTPException(status_code=409, detail="没有可审核的知识草稿")
 
     for item in drafts:
+        if item.type_id is None and item.suggested_type_path:
+            kind = await ensure_type_path(
+                db,
+                user.id,
+                item.suggested_type_path,
+                description=item.type_reason,
+                created_by_ai=True,
+            )
+            if kind:
+                item.type_id = kind.id
         item.status = "approved"
     job.status = "completed"
     job.stage = "completed"
@@ -363,9 +914,10 @@ async def approve_job(
 
 @router.get("", response_model=KnowledgeListOut)
 async def list_knowledge(
-    category_id: int | None = None,
+    type_id: int | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    query: str | None = None,
     title_keyword: str | None = None,
     content_keyword: str | None = None,
     offset: int = Query(0, ge=0),
@@ -378,8 +930,23 @@ async def list_knowledge(
         KnowledgeItem.status == "approved",
         KnowledgeItem.deleted_at.is_(None),
     ]
-    if category_id is not None:
-        conditions.append(KnowledgeItem.category_id == category_id)
+    if type_id is not None:
+        selected_type = await _type_for_user(db, type_id, user.id)
+        if selected_type:
+            subtree_ids = list(
+                (
+                    await db.scalars(
+                        select(KnowledgeType.id).where(
+                            KnowledgeType.user_id == user.id,
+                            or_(
+                                KnowledgeType.id == type_id,
+                                KnowledgeType.path.like(f"{selected_type.path}/%"),
+                            ),
+                        )
+                    )
+                ).all()
+            )
+            conditions.append(KnowledgeItem.type_id.in_(subtree_ids))
     if date_from is not None:
         conditions.append(KnowledgeItem.created_at >= datetime.combine(date_from, time.min))
     if date_to is not None:
@@ -387,8 +954,39 @@ async def list_knowledge(
             KnowledgeItem.created_at
             < datetime.combine(date_to + timedelta(days=1), time.min)
         )
+    question_match = select(KnowledgeQueryLink.id).where(
+        KnowledgeQueryLink.entry_id == KnowledgeItem.id
+    )
+    tag_match = (
+        select(KnowledgeEntryTag.entry_id)
+        .join(KnowledgeTag, KnowledgeTag.id == KnowledgeEntryTag.tag_id)
+        .where(
+            KnowledgeEntryTag.entry_id == KnowledgeItem.id,
+            KnowledgeTag.name.like(f"%{query or title_keyword or ''}%"),
+        )
+    )
+    if query:
+        normalized = normalize_text(query)
+        conditions.append(
+            or_(
+                KnowledgeItem.title.like(f"%{query.strip()}%"),
+                KnowledgeItem.content.like(f"%{query.strip()}%"),
+                question_match.where(
+                    KnowledgeQueryLink.normalized_question.like(f"%{normalized}%")
+                ).exists(),
+                tag_match.exists(),
+            )
+        )
     if title_keyword:
-        conditions.append(KnowledgeItem.title.like(f"%{title_keyword.strip()}%"))
+        normalized = normalize_text(title_keyword)
+        conditions.append(
+            or_(
+                KnowledgeItem.title.like(f"%{title_keyword.strip()}%"),
+                question_match.where(
+                    KnowledgeQueryLink.normalized_question.like(f"%{normalized}%")
+                ).exists(),
+            )
+        )
     if content_keyword:
         conditions.append(KnowledgeItem.content.like(f"%{content_keyword.strip()}%"))
 
@@ -407,7 +1005,7 @@ async def list_knowledge(
         ).all()
     )
     return KnowledgeListOut(
-        items=[KnowledgeOut.model_validate(item) for item in items],
+        items=await _knowledge_outputs(db, items),
         total=int(total or 0),
         offset=offset,
         limit=limit,
@@ -419,11 +1017,27 @@ async def get_knowledge(
     knowledge_id: int,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> KnowledgeItem:
+) -> KnowledgeOut:
     item = await db.get(KnowledgeItem, knowledge_id)
     if not item or item.user_id != user.id or item.deleted_at is not None:
         raise HTTPException(status_code=404, detail="知识条目不存在")
-    return item
+    return (await _knowledge_outputs(db, [item]))[0]
+
+
+@router.delete(
+    "/query-links/{link_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_query_link(
+    link_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    link = await db.get(KnowledgeQueryLink, link_id)
+    if not link or link.user_id != user.id:
+        raise HTTPException(status_code=404, detail="关联问题不存在")
+    await db.delete(link)
+    await db.commit()
 
 
 @router.patch("/{knowledge_id}", response_model=KnowledgeOut)
@@ -432,28 +1046,36 @@ async def update_knowledge(
     payload: KnowledgeUpdate,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> KnowledgeItem:
+) -> KnowledgeOut:
     item = await db.get(KnowledgeItem, knowledge_id)
     if not item or item.user_id != user.id or item.deleted_at is not None:
         raise HTTPException(status_code=404, detail="知识条目不存在")
 
     updates = payload.model_dump(exclude_unset=True)
-    if "category_id" in updates:
-        await _category_for_user(db, updates["category_id"], user.id)
     if "type_id" in updates:
         await _type_for_user(db, updates["type_id"], user.id)
 
-    content_changed = "title" in updates or "content" in updates
+    tags = updates.pop("tags", None)
+    content_changed = (
+        "content" in updates
+        or "title" in updates
+        or tags is not None
+    )
     for field, value in updates.items():
-        if value is not None or field in {"category_id", "type_id"}:
+        if value is not None or field in {"type_id", "title", "summary"}:
             setattr(item, field, value)
+    if item.type_id is not None:
+        item.suggested_type_path = None
+        item.type_confidence = None
+        item.type_reason = None
+    await _replace_tags(db, item.id, user.id, tags)
     if content_changed:
         item.embedding = None
     await db.commit()
     await db.refresh(item)
     if item.status == "approved" and content_changed:
         start_background(embed_knowledge_items([item.id], user.id))
-    return item
+    return (await _knowledge_outputs(db, [item]))[0]
 
 
 @router.delete("/{knowledge_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -483,7 +1105,7 @@ async def related_knowledge(
     knowledge_id: int,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> list[KnowledgeItem]:
+) -> list[KnowledgeOut]:
     source = await db.get(KnowledgeItem, knowledge_id)
     if not source or source.user_id != user.id:
         raise HTTPException(status_code=404, detail="知识条目不存在")
@@ -509,15 +1131,21 @@ async def related_knowledge(
             key=lambda pair: pair[0],
             reverse=True,
         )
-        return [item for _, item in ranked[:5]]
+        related_items = [item for _, item in ranked[:5]]
+        return await _knowledge_outputs(db, related_items)
 
-    terms = set(source.title) | set(source.content)
+    text_map = await _entry_search_text_map(db, [source, *candidates])
+    source_text = text_map[source.id]
+    terms = set(source_text)
+    if not candidates:
+        return []
     ranked = sorted(
         (
-            (len(terms & (set(item.title) | set(item.content))), item)
+            (len(terms & set(text_map[item.id])), item)
             for item in candidates
         ),
         key=lambda pair: pair[0],
         reverse=True,
     )
-    return [item for score, item in ranked if score > 0][:5]
+    related_items = [item for score, item in ranked if score > 0][:5]
+    return await _knowledge_outputs(db, related_items)

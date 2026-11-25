@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ChatSessionCreate(BaseModel):
-    mode: Literal["retrieval", "quiz"]
+    mode: Literal["retrieval", "quiz", "agent"]
     title: str | None = Field(default=None, max_length=100)
 
 
@@ -38,6 +38,20 @@ class ChatSessionDetailOut(BaseModel):
 
 class ChatRequest(BaseModel):
     content: str = Field(min_length=1)
+
+
+class AgentActionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    action_type: str
+    payload: dict
+    summary: str
+    status: str
+    result: dict | None
+    error: str | None
+    created_at: datetime
+    executed_at: datetime | None
 
 
 class QuizQuestionOut(BaseModel):

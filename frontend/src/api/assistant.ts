@@ -1,6 +1,7 @@
 import { ApiError, apiClient } from './http'
 import type {
   ChatSession,
+  AgentAction,
   ChatSessionDetail,
   QuizAnswerResult,
   QuizQuestion,
@@ -8,10 +9,35 @@ import type {
 } from './types'
 
 export async function createChatSession(
-  mode: 'retrieval' | 'quiz',
+  mode: 'retrieval' | 'quiz' | 'agent',
   title?: string,
 ): Promise<ChatSession> {
   const { data } = await apiClient.post<ChatSession>('/assistant/sessions', { mode, title })
+  return data
+}
+
+export async function sendAgentMessage(
+  sessionId: number,
+  content: string,
+): Promise<import('./types').ChatMessage> {
+  const { data } = await apiClient.post<import('./types').ChatMessage>(
+    `/assistant/sessions/${sessionId}/agent`,
+    { content },
+  )
+  return data
+}
+
+export async function confirmAgentAction(actionId: number): Promise<AgentAction> {
+  const { data } = await apiClient.post<AgentAction>(
+    `/assistant/actions/${actionId}/confirm`,
+  )
+  return data
+}
+
+export async function rejectAgentAction(actionId: number): Promise<AgentAction> {
+  const { data } = await apiClient.post<AgentAction>(
+    `/assistant/actions/${actionId}/reject`,
+  )
   return data
 }
 

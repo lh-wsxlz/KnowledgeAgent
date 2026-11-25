@@ -73,10 +73,9 @@ class Settings(BaseSettings):
 
     UPLOAD_DIR: Path = BACKEND_DIR / "storage" / "uploads"
     MAX_UPLOAD_BYTES: int = 20 * 1024 * 1024
-    CHUNK_SIZE: int = 2400
-    CHUNK_OVERLAP: int = 200
+    CHUNK_SIZE: int = 1600
     AI_REVIEW_CONCURRENCY: int = 3
-    AI_REVIEW_MAX_TOKENS: int = 3000
+    AI_REVIEW_MAX_TOKENS: int = 6000
 
 
 settings = Settings()

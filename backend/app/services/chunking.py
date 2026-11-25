@@ -3,9 +3,26 @@ import re
 from app.config import settings
 
 
-def _windows(text: str, size: int, overlap: int) -> list[str]:
-    step = max(1, size - overlap)
-    return [text[start : start + size] for start in range(0, len(text), step)]
+_SENTENCE_BOUNDARY = re.compile(r"(?<=[。！？!?；;])\s*|\n+")
+
+
+def _split_oversized(block: str, size: int) -> list[str]:
+    if len(block) <= size:
+        return [block]
+
+    units = [
+        part.strip()
+        for part in _SENTENCE_BOUNDARY.split(block)
+        if part.strip()
+    ]
+    result: list[str] = []
+    for unit in units:
+        # 单个句子仍然过长时，才退回字符切分。
+        result.extend(
+            unit[start : start + size]
+            for start in range(0, len(unit), size)
+        )
+    return result
 
 
 def split_text(text: str) -> list[str]:
@@ -19,22 +36,17 @@ def split_text(text: str) -> list[str]:
         if paragraph.strip()
     ]
     size = settings.CHUNK_SIZE
-    overlap = min(settings.CHUNK_OVERLAP, size // 3)
     chunks: list[str] = []
     current = ""
 
     for paragraph in paragraphs:
-        candidate = f"{current}\n\n{paragraph}".strip()
-        if current and len(candidate) > size:
-            chunks.append(current)
-            current = f"{current[-overlap:]}\n\n{paragraph}".strip()
-        else:
-            current = candidate
-
-        if len(current) > size:
-            windows = _windows(current, size, overlap)
-            chunks.extend(windows[:-1])
-            current = windows[-1]
+        for unit in _split_oversized(paragraph, size):
+            candidate = f"{current}\n\n{unit}".strip()
+            if current and len(candidate) > size:
+                chunks.append(current)
+                current = unit
+            else:
+                current = candidate
 
     if current:
         chunks.append(current)

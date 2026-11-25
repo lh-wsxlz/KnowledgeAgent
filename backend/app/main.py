@@ -8,6 +8,7 @@ from app.api import admin, assistant, auth, knowledge, notifications, users
 from app.config import settings
 from app.database import engine, init_db
 from app.services.ai_client import close_client
+from app.services.knowledge_pipeline import recover_interrupted_jobs
 
 
 logger = logging.getLogger(__name__)
@@ -20,6 +21,9 @@ async def lifespan(_: FastAPI):
         logger.warning("SECRET_KEY/JWT_SECRET 建议至少使用 32 个字符")
         
     await init_db()
+    interrupted_count = await recover_interrupted_jobs()
+    if interrupted_count:
+        logger.warning("已清理 %s 个因服务重启中断的入库任务", interrupted_count)
     logger.info("数据库初始化完成")
     print("[lifespan]:初始化完毕")
     try:

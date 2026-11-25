@@ -1,4 +1,5 @@
 from app.models.assistant import (
+    AgentAction,
     ChatMessage,
     ChatSession,
     QuizAttempt,
@@ -8,8 +9,10 @@ from app.models.assistant import (
 from app.models.knowledge import (
     IngestJob,
     IngestJobEvent,
-    KnowledgeCategory,
+    KnowledgeEntryTag,
     KnowledgeItem,
+    KnowledgeQueryLink,
+    KnowledgeTag,
     KnowledgeType,
     Notification,
 )
@@ -18,10 +21,13 @@ from app.models.users import User
 __all__ = [
     "ChatMessage",
     "ChatSession",
+    "AgentAction",
     "IngestJob",
     "IngestJobEvent",
-    "KnowledgeCategory",
+    "KnowledgeEntryTag",
     "KnowledgeItem",
+    "KnowledgeQueryLink",
+    "KnowledgeTag",
     "KnowledgeType",
     "Notification",
     "QuizAttempt",

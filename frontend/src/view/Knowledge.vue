@@ -1,26 +1,25 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 
 import {
   ApiError,
   approveIngestJob,
-  createCategory,
   createKnowledgeType,
   deleteKnowledge,
   getIngestJob,
   getKnowledge,
   ingestFile,
   ingestText,
-  listCategories,
   listActiveIngestJobs,
   listKnowledge,
   listKnowledgeTypes,
+  deleteKnowledgeQueryLink,
   listRelatedKnowledge,
+  mergeKnowledgeTypes,
   reviseIngestDrafts,
   updateKnowledge,
   watchIngestJob,
-  type Category,
   type IngestJob,
   type IngestJobEvent,
   type KnowledgeItem,
@@ -28,71 +27,81 @@ import {
 } from '@/api'
 
 const route = useRoute()
-const router = useRouter()
 
 const items = ref<KnowledgeItem[]>([])
 const total = ref(0)
 const offset = ref(0)
 const limit = 12
-const categories = ref<Category[]>([])
 const types = ref<KnowledgeType[]>([])
 const loading = ref(false)
 const errorMessage = ref('')
 
 const filters = reactive({
-  category_id: null as number | null,
+  query: '',
+  type_id: null as number | null,
   date_from: '',
   date_to: '',
-  title_keyword: '',
-  content_keyword: '',
 })
 
 const ingestMode = ref<'text' | 'file'>('text')
 const ingestForm = reactive({
   content: '',
   title: '',
-  category_id: null as number | null,
+  tags: '',
   instruction: '',
 })
 const pendingFile = ref<File | null>(null)
 const ingestBusy = ref(false)
 const activeJob = ref<IngestJob | null>(null)
 const jobEvents = ref<IngestJobEvent[]>([])
-const reviewOpen = ref(false)
-const drafts = ref<KnowledgeItem[]>([])
-const revisionInstruction = ref('')
 const jobError = ref('')
 let jobSource: EventSource | null = null
+
+const reviewOpen = ref(false)
+const drafts = ref<KnowledgeItem[]>([])
+const draftTags = ref<Record<number, string>>({})
+const revisionInstruction = ref('')
 
 const detail = ref<KnowledgeItem | null>(null)
 const related = ref<KnowledgeItem[]>([])
 const detailEdit = reactive({
   title: '',
+  tags: '',
   content: '',
-  category_id: null as number | null,
+  summary: '',
   type_id: null as number | null,
+  content_format: 'mixed',
 })
 
 const page = computed(() => Math.floor(offset.value / limit) + 1)
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / limit)))
-const categoryNames = computed(
-  () => new Map(categories.value.map((item) => [item.id, item.name])),
-)
-const typeNames = computed(() => new Map(types.value.map((item) => [item.id, item.name])))
 const latestJobMessage = computed(
   () => jobEvents.value.at(-1)?.message || activeJob.value?.stage || '等待处理',
 )
 const visibleJobEvents = computed(() => jobEvents.value.slice(-8))
+const typeOptions = computed(() => types.value.map((item) => item.path))
 
 function errorText(error: unknown, fallback: string) {
   return error instanceof ApiError ? error.message : fallback
 }
 
+function parseAliases(value: string): string[] {
+  return value
+    .split(/[\n,，]+/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
+
+function knowledgeLabel(item: KnowledgeItem): string {
+  return item.title || item.query_links[0]?.question_text || `知识 ${item.id}`
+}
+
+function listText(values: string[]): string {
+  return values.join('\n')
+}
+
 async function loadMeta() {
-  ;[categories.value, types.value] = await Promise.all([
-    listCategories(),
-    listKnowledgeTypes(),
-  ])
+  types.value = await listKnowledgeTypes()
 }
 
 async function loadItems() {
@@ -100,11 +109,10 @@ async function loadItems() {
   errorMessage.value = ''
   try {
     const result = await listKnowledge({
-      category_id: filters.category_id ?? undefined,
+      type_id: filters.type_id ?? undefined,
       date_from: filters.date_from || undefined,
       date_to: filters.date_to || undefined,
-      title_keyword: filters.title_keyword || undefined,
-      content_keyword: filters.content_keyword || undefined,
+      query: filters.query || undefined,
       offset: offset.value,
       limit,
     })
@@ -122,25 +130,44 @@ async function applyFilters() {
   await loadItems()
 }
 
-async function addCategory() {
-  const name = window.prompt('输入新的知识类别名称')
-  if (!name?.trim()) return
+async function createTypePath(promptText = '输入类型路径，例如 MySQL/索引') {
+  const input = window.prompt(promptText)
+  if (!input?.trim()) return null
+  const path = input
+    .split('/')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .slice(0, 3)
+  if (!path.length) return null
   try {
-    await createCategory(name.trim())
+    const created = await createKnowledgeType({
+      name: path[path.length - 1] || '未命名',
+      path,
+    })
     await loadMeta()
+    return created
   } catch (error) {
-    errorMessage.value = errorText(error, '创建类别失败')
+    errorMessage.value = errorText(error, '创建类型失败')
+    return null
   }
 }
 
-async function addType() {
-  const name = window.prompt('输入新的知识类型名称')
-  if (!name?.trim()) return
+async function mergeType() {
+  const source = window.prompt('输入要合并的源类型完整路径')
+  if (!source) return
+  const target = window.prompt('输入目标类型完整路径')
+  if (!target) return
+  const sourceType = types.value.find((item) => item.path === source.trim())
+  const targetType = types.value.find((item) => item.path === target.trim())
+  if (!sourceType || !targetType) {
+    errorMessage.value = '源类型或目标类型不存在'
+    return
+  }
   try {
-    await createKnowledgeType(name.trim())
-    await loadMeta()
+    await mergeKnowledgeTypes(sourceType.id, targetType.id)
+    await Promise.all([loadMeta(), loadItems()])
   } catch (error) {
-    errorMessage.value = errorText(error, '创建类型失败')
+    errorMessage.value = errorText(error, '合并类型失败')
   }
 }
 
@@ -153,15 +180,9 @@ function closeJobSource() {
   jobSource = null
 }
 
-function lastEventId() {
-  return jobEvents.value.at(-1)?.id ?? 0
-}
-
 function appendJobEvent(event: string, data: Record<string, unknown>) {
   const id = Number(data.event_id ?? 0)
-  if (!id || jobEvents.value.some((item) => item.id === id)) {
-    return
-  }
+  if (!id || jobEvents.value.some((item) => item.id === id)) return
   jobEvents.value.push({
     id,
     event,
@@ -197,7 +218,6 @@ function watchJob(jobId: number, afterEventId = 0) {
 }
 
 async function startIngest() {
-  errorMessage.value = ''
   if (ingestMode.value === 'text' && !ingestForm.content.trim()) {
     errorMessage.value = '请输入知识内容'
     return
@@ -206,21 +226,22 @@ async function startIngest() {
     errorMessage.value = '请选择一个文件'
     return
   }
-
   ingestBusy.value = true
+  errorMessage.value = ''
+  const tags = parseAliases(ingestForm.tags)
   try {
     const job =
       ingestMode.value === 'file' && pendingFile.value
         ? await ingestFile({
             file: pendingFile.value,
             title: ingestForm.title || undefined,
-            categoryId: ingestForm.category_id ?? undefined,
+            tags,
             instruction: ingestForm.instruction || undefined,
           })
         : await ingestText({
             content: ingestForm.content,
             title: ingestForm.title || undefined,
-            category_id: ingestForm.category_id ?? undefined,
+            tags,
             instruction: ingestForm.instruction || undefined,
           })
     activeJob.value = job
@@ -228,6 +249,7 @@ async function startIngest() {
     watchJob(job.id)
     ingestForm.content = ''
     ingestForm.title = ''
+    ingestForm.tags = ''
     pendingFile.value = null
   } catch (error) {
     errorMessage.value = errorText(error, '提交失败')
@@ -240,8 +262,11 @@ async function openReview(jobId: number) {
   try {
     const result = await getIngestJob(jobId)
     activeJob.value = result.job
-    drafts.value = result.drafts
     jobEvents.value = result.events
+    drafts.value = result.drafts
+    draftTags.value = Object.fromEntries(
+      result.drafts.map((draft) => [draft.id, listText(draft.tags)]),
+    )
     reviewOpen.value = true
   } catch (error) {
     errorMessage.value = errorText(error, '审核内容加载失败')
@@ -251,15 +276,23 @@ async function openReview(jobId: number) {
 async function saveDraft(draft: KnowledgeItem) {
   try {
     const updated = await updateKnowledge(draft.id, {
-      title: draft.title,
+      title: draft.title || null,
+      tags: parseAliases(draftTags.value[draft.id] || ''),
       content: draft.content,
-      category_id: draft.category_id,
       type_id: draft.type_id,
+      content_format: draft.content_format,
+      summary: draft.summary,
     })
     Object.assign(draft, updated)
+    draftTags.value[draft.id] = listText(updated.tags)
   } catch (error) {
     errorMessage.value = errorText(error, '草稿保存失败')
   }
+}
+
+async function createTypeForDraft(draft: KnowledgeItem) {
+  const created = await createTypePath('输入新类型路径，例如 MySQL/索引')
+  if (created) draft.type_id = created.id
 }
 
 async function modifyWithAi() {
@@ -271,7 +304,7 @@ async function modifyWithAi() {
       drafts.value.map((item) => item.id),
     )
     reviewOpen.value = false
-    watchJob(activeJob.value.id, lastEventId())
+    watchJob(activeJob.value.id, jobEvents.value.at(-1)?.id ?? 0)
   } catch (error) {
     errorMessage.value = errorText(error, 'AI 修改提交失败')
   }
@@ -284,8 +317,8 @@ async function approveAll() {
     await approveIngestJob(activeJob.value.id)
     reviewOpen.value = false
     activeJob.value = null
-    jobEvents.value = []
     drafts.value = []
+    jobEvents.value = []
     await loadItems()
   } catch (error) {
     errorMessage.value = errorText(error, '审核入库失败')
@@ -295,10 +328,12 @@ async function approveAll() {
 async function openDetail(item: KnowledgeItem) {
   try {
     detail.value = await getKnowledge(item.id)
-    detailEdit.title = detail.value.title
+    detailEdit.title = detail.value.title || ''
+    detailEdit.tags = listText(detail.value.tags)
     detailEdit.content = detail.value.content
-    detailEdit.category_id = detail.value.category_id
+    detailEdit.summary = detail.value.summary || ''
     detailEdit.type_id = detail.value.type_id
+    detailEdit.content_format = detail.value.content_format
     related.value = await listRelatedKnowledge(item.id)
   } catch (error) {
     errorMessage.value = errorText(error, '知识详情加载失败')
@@ -309,33 +344,40 @@ async function saveDetail() {
   if (!detail.value) return
   try {
     detail.value = await updateKnowledge(detail.value.id, {
-      title: detailEdit.title,
+      title: detailEdit.title || null,
+      tags: parseAliases(detailEdit.tags),
       content: detailEdit.content,
-      category_id: detailEdit.category_id,
+      summary: detailEdit.summary || null,
       type_id: detailEdit.type_id,
+      content_format: detailEdit.content_format,
     })
+    detailEdit.title = detail.value.title || ''
+    detailEdit.tags = listText(detail.value.tags)
     await loadItems()
   } catch (error) {
     errorMessage.value = errorText(error, '知识修改失败')
   }
 }
 
+async function removeQueryLink(linkId: number) {
+  try {
+    await deleteKnowledgeQueryLink(linkId)
+    if (detail.value) {
+      detail.value = await getKnowledge(detail.value.id)
+    }
+  } catch (error) {
+    errorMessage.value = errorText(error, '删除关联问题失败')
+  }
+}
+
 async function removeDetail() {
-  if (!detail.value || !window.confirm(`确定删除“${detail.value.title}”吗？`)) return
+  if (!detail.value || !window.confirm(`确定删除“${knowledgeLabel(detail.value)}”吗？`)) return
   try {
     await deleteKnowledge(detail.value.id)
     detail.value = null
     await loadItems()
   } catch (error) {
     errorMessage.value = errorText(error, '知识删除失败')
-  }
-}
-
-async function handleRouteJob() {
-  const raw = route.query.reviewJob
-  const jobId = typeof raw === 'string' ? Number(raw) : 0
-  if (jobId > 0) {
-    await openReview(jobId)
   }
 }
 
@@ -351,11 +393,17 @@ async function recoverActiveJob() {
     if (result.job.status === 'pending_review') {
       reviewOpen.value = true
     } else {
-      watchJob(result.job.id, lastEventId())
+      watchJob(result.job.id, jobEvents.value.at(-1)?.id ?? 0)
     }
   } catch (error) {
     errorMessage.value = errorText(error, '正在处理的任务恢复失败')
   }
+}
+
+async function handleRouteJob() {
+  const raw = route.query.reviewJob
+  const jobId = typeof raw === 'string' ? Number(raw) : 0
+  if (jobId > 0) await openReview(jobId)
 }
 
 function goPage(nextOffset: number) {
@@ -365,8 +413,7 @@ function goPage(nextOffset: number) {
 
 onMounted(async () => {
   try {
-    await loadMeta()
-    await loadItems()
+    await Promise.all([loadMeta(), loadItems()])
     const raw = route.query.reviewJob
     if (typeof raw === 'string' && Number(raw) > 0) {
       await handleRouteJob()
@@ -380,9 +427,7 @@ onMounted(async () => {
 
 watch(
   () => route.query.reviewJob,
-  () => {
-    void handleRouteJob()
-  },
+  () => void handleRouteJob(),
 )
 
 onBeforeUnmount(closeJobSource)
@@ -395,15 +440,15 @@ onBeforeUnmount(closeJobSource)
         <p class="eyebrow">Knowledge library</p>
         <h1>知识库</h1>
         <p class="page-description">
-          上传材料后由 AI 切块审核，确认草稿后才会进入正式知识库。
+          一个内容可以绑定多个问题、标题和关键词。AI 只提议类型，整批审核后才入库。
         </p>
       </div>
       <div class="heading-actions">
-        <button class="button button-quiet button-small" @click="addCategory">
-          新建类别
-        </button>
-        <button class="button button-quiet button-small" @click="addType">
+        <button class="button button-quiet button-small" @click="createTypePath()">
           新建类型
+        </button>
+        <button class="button button-quiet button-small" @click="mergeType">
+          合并类型
         </button>
       </div>
     </header>
@@ -412,22 +457,14 @@ onBeforeUnmount(closeJobSource)
 
     <div class="knowledge-layout">
       <aside class="panel ingest-panel">
-        <p class="eyebrow">New material</p>
+        <p class="eyebrow">New entry</p>
         <h2>录入知识</h2>
         <div class="segmented">
-          <button
-            :class="{ active: ingestMode === 'text' }"
-            type="button"
-            @click="ingestMode = 'text'"
-          >
-            粘贴文本
+          <button :class="{ active: ingestMode === 'text' }" @click="ingestMode = 'text'">
+            直接输入
           </button>
-          <button
-            :class="{ active: ingestMode === 'file' }"
-            type="button"
-            @click="ingestMode = 'file'"
-          >
-            PDF / DOCX / TXT
+          <button :class="{ active: ingestMode === 'file' }" @click="ingestMode = 'file'">
+            上传文件
           </button>
         </div>
         <form class="form-stack" @submit.prevent="startIngest">
@@ -435,8 +472,8 @@ onBeforeUnmount(closeJobSource)
             v-if="ingestMode === 'text'"
             v-model="ingestForm.content"
             class="control textarea"
-            rows="10"
-            placeholder="粘贴需要整理的文本"
+            rows="9"
+            placeholder="输入任意知识内容，也可以是一问一答"
           ></textarea>
           <label v-else class="upload-box">
             <input
@@ -446,20 +483,24 @@ onBeforeUnmount(closeJobSource)
               @change="selectFile"
             />
             <strong>{{ pendingFile?.name || '选择单个文件' }}</strong>
-            <span>支持 PDF、DOCX、TXT，最大 20 MB</span>
+            <span>PDF、DOCX、TXT，最大 20 MB</span>
           </label>
           <label class="field">
-            <span class="field-label">标题（可选，留空由 AI 生成）</span>
-            <input v-model="ingestForm.title" class="control" type="text" />
+            <span class="field-label">标题（可选）</span>
+            <input
+              v-model="ingestForm.title"
+              class="control"
+              placeholder="留空可由 AI 生成"
+            />
           </label>
           <label class="field">
-            <span class="field-label">类别</span>
-            <select v-model="ingestForm.category_id" class="control">
-              <option :value="null">暂不分类</option>
-              <option v-for="category in categories" :key="category.id" :value="category.id">
-                {{ category.name }}
-              </option>
-            </select>
+            <span class="field-label">标签（可选，逗号或换行分隔）</span>
+            <textarea
+              v-model="ingestForm.tags"
+              class="control textarea"
+              rows="2"
+              placeholder="MySQL, 索引, 面试"
+            ></textarea>
           </label>
           <label class="field">
             <span class="field-label">整理要求（可选）</span>
@@ -467,7 +508,7 @@ onBeforeUnmount(closeJobSource)
               v-model="ingestForm.instruction"
               class="control textarea"
               rows="3"
-              placeholder="例如：保留公式，按操作步骤整理"
+              placeholder="例如：保留一问一答，不擅自概括"
             ></textarea>
           </label>
           <button class="button button-primary button-block" :disabled="ingestBusy">
@@ -496,19 +537,14 @@ onBeforeUnmount(closeJobSource)
       <div class="knowledge-main">
         <form class="panel filters" @submit.prevent="applyFilters">
           <input
-            v-model="filters.title_keyword"
+            v-model="filters.query"
             class="control"
-            placeholder="标题关键词"
+            placeholder="搜索标题、问题、标签或内容"
           />
-          <input
-            v-model="filters.content_keyword"
-            class="control"
-            placeholder="内容关键词"
-          />
-          <select v-model="filters.category_id" class="control">
-            <option :value="null">全部类别</option>
-            <option v-for="category in categories" :key="category.id" :value="category.id">
-              {{ category.name }}
+          <select v-model="filters.type_id" class="control">
+            <option :value="null">全部类型</option>
+            <option v-for="type in types" :key="type.id" :value="type.id">
+              {{ type.path }}
             </option>
           </select>
           <input v-model="filters.date_from" class="control" type="date" />
@@ -518,7 +554,7 @@ onBeforeUnmount(closeJobSource)
 
         <div v-if="loading" class="empty-state">正在加载知识…</div>
         <div v-else-if="items.length === 0" class="empty-state">
-          还没有已入库的知识，先上传一份材料吧。
+          还没有已入库的知识。
         </div>
         <div v-else class="knowledge-grid">
           <button
@@ -528,14 +564,12 @@ onBeforeUnmount(closeJobSource)
             type="button"
             @click="openDetail(item)"
           >
-            <span class="card-meta">
-              {{ categories.find((category) => category.id === item.category_id)?.name || '未分类' }}
-              ·
-              {{ types.find((type) => type.id === item.type_id)?.name || '未分类类型' }}
-            </span>
-            <strong>{{ item.title }}</strong>
+            <span class="card-meta">{{ item.type_path || '类型待确认' }}</span>
+            <strong>{{ knowledgeLabel(item) }}</strong>
             <p>{{ item.content }}</p>
-            <span class="card-date">{{ new Date(item.created_at).toLocaleDateString('zh-CN') }}</span>
+            <span class="entry-meta">
+              {{ item.query_links.length }} 个 Agent关联 · {{ item.tags.length }} 个标签
+            </span>
           </button>
         </div>
 
@@ -564,36 +598,55 @@ onBeforeUnmount(closeJobSource)
         <div class="modal-heading">
           <div>
             <p class="eyebrow">Review batch</p>
-            <h2>审核 AI 知识草稿</h2>
-            <p>整批确认后才会入库。可直接修改每个片段，也可以让 AI 按你的要求统一重写。</p>
+            <h2>审核知识草稿</h2>
+            <p>可以修改标题、问题、标签、内容与类型，确认整批后才会入库。</p>
           </div>
-          <button class="text-button" type="button" @click="reviewOpen = false">关闭</button>
+          <button class="text-button" @click="reviewOpen = false">关闭</button>
         </div>
         <div class="revision-row">
           <input
             v-model="revisionInstruction"
             class="control"
-            placeholder="告诉 AI 如何修改，例如：更简洁，类型改为方法"
+            placeholder="告诉 AI 如何修改，例如：保留问答结构，只修正错误"
           />
           <button class="button button-quiet" @click="modifyWithAi">AI 修改</button>
         </div>
         <div class="draft-list">
           <article v-for="draft in drafts" :key="draft.id" class="draft-card">
-            <input v-model="draft.title" class="control" />
-            <textarea v-model="draft.content" class="control textarea" rows="6"></textarea>
+            <input
+              v-model="draft.title"
+              class="control"
+              placeholder="标题，可留空"
+            />
+            <label class="field">
+              <span class="field-label">标签（每行一个）</span>
+              <textarea
+                v-model="draftTags[draft.id]"
+                class="control textarea"
+                rows="2"
+              ></textarea>
+            </label>
+            <textarea v-model="draft.content" class="control textarea" rows="7"></textarea>
+            <div
+              v-if="!draft.type_id && draft.suggested_type_path?.length"
+              class="type-suggestion"
+            >
+              建议类型：{{ draft.suggested_type_path.join('/') }}
+              <span v-if="draft.type_confidence !== null">
+                置信度 {{ Math.round((draft.type_confidence || 0) * 100) }}%
+              </span>
+              <small v-if="draft.type_reason">{{ draft.type_reason }}</small>
+            </div>
             <div class="draft-grid">
-              <select v-model="draft.category_id" class="control">
-                <option :value="null">未分类</option>
-                <option v-for="category in categories" :key="category.id" :value="category.id">
-                  {{ category.name }}
-                </option>
-              </select>
               <select v-model="draft.type_id" class="control">
-                <option :value="null">未分类类型</option>
+                <option :value="null">类型待确认</option>
                 <option v-for="type in types" :key="type.id" :value="type.id">
-                  {{ type.name }}
+                  {{ type.path }}
                 </option>
               </select>
+              <button class="button button-quiet button-small" @click="createTypeForDraft(draft)">
+                新建类型
+              </button>
               <button class="button button-quiet button-small" @click="saveDraft(draft)">
                 保存此条
               </button>
@@ -607,9 +660,7 @@ onBeforeUnmount(closeJobSource)
         </div>
         <div class="modal-actions">
           <button class="button button-quiet" @click="reviewOpen = false">稍后审核</button>
-          <button class="button button-primary" @click="approveAll">
-            整批通过并入库
-          </button>
+          <button class="button button-primary" @click="approveAll">整批通过并入库</button>
         </div>
       </section>
     </div>
@@ -619,25 +670,42 @@ onBeforeUnmount(closeJobSource)
         <div class="modal-heading">
           <div>
             <p class="eyebrow">Knowledge detail</p>
-            <h2>知识详情</h2>
+            <h2>{{ knowledgeLabel(detail) }}</h2>
           </div>
-          <button class="text-button" type="button" @click="detail = null">关闭</button>
+          <button class="text-button" @click="detail = null">关闭</button>
         </div>
-        <input v-model="detailEdit.title" class="control" />
+        <label class="field">
+          <span class="field-label">标题</span>
+          <input v-model="detailEdit.title" class="control" />
+        </label>
+        <label class="field">
+          <span class="field-label">标签（每行一个）</span>
+          <textarea v-model="detailEdit.tags" class="control textarea" rows="3"></textarea>
+        </label>
+        <div v-if="detail.query_links.length" class="query-links">
+          <span class="field-label">Agent 关联问题</span>
+          <div v-for="link in detail.query_links" :key="link.id">
+            <span>{{ link.question_text }}</span>
+            <button class="text-button text-danger" @click="removeQueryLink(link.id)">
+              删除
+            </button>
+          </div>
+        </div>
         <textarea v-model="detailEdit.content" class="control textarea" rows="14"></textarea>
+        <label class="field">
+          <span class="field-label">短摘要（可选）</span>
+          <textarea v-model="detailEdit.summary" class="control textarea" rows="3"></textarea>
+        </label>
         <div class="draft-grid">
-          <select v-model="detailEdit.category_id" class="control">
-            <option :value="null">未分类</option>
-            <option v-for="category in categories" :key="category.id" :value="category.id">
-              {{ category.name }}
-            </option>
-          </select>
           <select v-model="detailEdit.type_id" class="control">
-            <option :value="null">未分类类型</option>
+            <option :value="null">类型待确认</option>
             <option v-for="type in types" :key="type.id" :value="type.id">
-              {{ type.name }}
+              {{ type.path }}
             </option>
           </select>
+          <button class="button button-quiet button-small" @click="createTypePath()">
+            新建类型
+          </button>
         </div>
         <div v-if="related.length" class="related-list">
           <span class="field-label">相关条目</span>
@@ -647,7 +715,7 @@ onBeforeUnmount(closeJobSource)
             class="related-item"
             @click="openDetail(entry)"
           >
-            {{ entry.title }}
+            {{ knowledgeLabel(entry) }}
           </button>
         </div>
         <div class="modal-actions">
@@ -696,13 +764,15 @@ onBeforeUnmount(closeJobSource)
   line-height: 1.6;
 }
 
-.heading-actions {
+.heading-actions,
+.modal-actions,
+.row-actions {
   gap: 8px;
 }
 
 .knowledge-layout {
   display: grid;
-  grid-template-columns: 330px minmax(0, 1fr);
+  grid-template-columns: 340px minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -736,7 +806,7 @@ onBeforeUnmount(closeJobSource)
 }
 
 .segmented button {
-  padding: 8px 6px;
+  padding: 8px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -751,7 +821,7 @@ onBeforeUnmount(closeJobSource)
 }
 
 .textarea {
-  padding-block: 11px;
+  padding-block: 10px;
   resize: vertical;
 }
 
@@ -775,7 +845,7 @@ onBeforeUnmount(closeJobSource)
 
 .job-progress {
   display: grid;
-  gap: 8px;
+  gap: 9px;
   margin-top: 18px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
@@ -784,6 +854,7 @@ onBeforeUnmount(closeJobSource)
 .job-progress > div:first-child {
   display: flex;
   justify-content: space-between;
+  gap: 10px;
   font-size: 12px;
 }
 
@@ -823,10 +894,6 @@ onBeforeUnmount(closeJobSource)
   line-height: 1.5;
 }
 
-.job-event-log time {
-  color: #9aa29e;
-}
-
 .knowledge-main {
   display: grid;
   gap: 18px;
@@ -834,7 +901,7 @@ onBeforeUnmount(closeJobSource)
 
 .filters {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(220px, 2fr) minmax(150px, 1fr) 140px 140px auto;
   gap: 9px;
   padding: 14px;
 }
@@ -852,8 +919,8 @@ onBeforeUnmount(closeJobSource)
 
 .knowledge-card {
   display: grid;
-  min-height: 190px;
-  gap: 10px;
+  min-height: 185px;
+  gap: 9px;
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -884,12 +951,12 @@ onBeforeUnmount(closeJobSource)
 }
 
 .card-meta,
-.card-date {
+.entry-meta {
   color: #8b9691;
   font-size: 10px;
 }
 
-.card-date {
+.entry-meta {
   margin-top: auto;
 }
 
@@ -965,7 +1032,7 @@ onBeforeUnmount(closeJobSource)
 }
 
 .draft-grid {
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 8px;
 }
 
@@ -979,15 +1046,49 @@ onBeforeUnmount(closeJobSource)
   line-height: 1.55;
 }
 
+.type-suggestion {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #edf4ff;
+  color: #405b88;
+  font-size: 12px;
+}
+
+.type-suggestion span {
+  font-weight: 700;
+}
+
+.type-suggestion small {
+  color: #667b9d;
+}
+
 .modal-actions {
   justify-content: flex-end;
-  gap: 9px;
 }
 
 .related-list {
   display: grid;
   gap: 6px;
   padding-top: 8px;
+}
+
+.query-links {
+  display: grid;
+  gap: 6px;
+}
+
+.query-links > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: #f2f5f3;
+  color: #43534d;
+  font-size: 12px;
 }
 
 .related-item {

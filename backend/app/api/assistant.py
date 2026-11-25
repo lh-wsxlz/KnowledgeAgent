@@ -12,15 +12,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.database import async_session, get_db
 from app.models.assistant import (
+    AgentAction,
     ChatMessage,
     ChatSession,
     QuizAttempt,
     QuizQuestion,
     WrongQuestion,
 )
-from app.models.knowledge import KnowledgeItem
+from app.models.knowledge import (
+    IngestJob,
+    KnowledgeEntryTag,
+    KnowledgeItem,
+    KnowledgeQueryLink,
+    KnowledgeTag,
+    KnowledgeType,
+)
 from app.models.users import User, utc_now
 from app.schemas.assistant import (
+    AgentActionOut,
     ChatMessageOut,
     ChatRequest,
     ChatSessionCreate,
@@ -57,6 +66,294 @@ def _cosine(left: list[float], right: list[float]) -> float:
     if not left_norm or not right_norm:
         return 0.0
     return numerator / (left_norm * right_norm)
+
+
+async def _entry_text_map(item_ids: list[int]) -> dict[int, str]:
+    if not item_ids:
+        return {}
+    async with async_session() as db:
+        items = list(
+            (
+                await db.scalars(
+                    select(KnowledgeItem).where(KnowledgeItem.id.in_(item_ids))
+                )
+            ).all()
+        )
+        query_links = list(
+            (
+                await db.scalars(
+                    select(KnowledgeQueryLink).where(
+                        KnowledgeQueryLink.entry_id.in_(item_ids)
+                    )
+                )
+            ).all()
+        )
+        tags = list(
+            (
+                await db.execute(
+                    select(KnowledgeEntryTag.entry_id, KnowledgeTag.name)
+                    .join(KnowledgeTag, KnowledgeTag.id == KnowledgeEntryTag.tag_id)
+                    .where(KnowledgeEntryTag.entry_id.in_(item_ids))
+                )
+            ).all()
+        )
+    result = {
+        item.id: "\n".join([item.title or "", item.content])
+        for item in items
+    }
+    for link in query_links:
+        result[link.entry_id] += f"\n{link.question_text}"
+    for entry_id, tag_name in tags:
+        result[entry_id] += f"\n{tag_name}"
+    return result
+
+
+async def _record_query_links(
+    db: AsyncSession,
+    user_id: int,
+    session_id: int,
+    message_id: int,
+    question: str,
+    citations: list[dict],
+) -> None:
+    normalized = re.sub(r"\s+", "", question.strip().lower())[:500]
+    for citation in citations:
+        entry_id = int(citation["id"])
+        link = await db.scalar(
+            select(KnowledgeQueryLink).where(
+                KnowledgeQueryLink.user_id == user_id,
+                KnowledgeQueryLink.entry_id == entry_id,
+                KnowledgeQueryLink.normalized_question == normalized,
+            )
+        )
+        if link:
+            link.chat_session_id = session_id
+            link.chat_message_id = message_id
+            link.last_seen_at = utc_now()
+        else:
+            db.add(
+                KnowledgeQueryLink(
+                    user_id=user_id,
+                    entry_id=entry_id,
+                    question_text=question.strip()[:500],
+                    normalized_question=normalized,
+                    confidence=float(citation.get("confidence") or 0.8),
+                    source_type=str(citation.get("kind") or "chat_citation"),
+                    chat_session_id=session_id,
+                    chat_message_id=message_id,
+                )
+            )
+
+
+def _agent_action_out(action: AgentAction) -> dict:
+    return {
+        "id": action.id,
+        "action_type": action.action_type,
+        "payload": action.payload,
+        "summary": action.summary,
+        "status": action.status,
+        "result": action.result,
+        "error": action.error,
+        "created_at": action.created_at.isoformat(),
+        "executed_at": action.executed_at.isoformat() if action.executed_at else None,
+    }
+
+
+def _message_out(
+    message: ChatMessage,
+    actions: dict[int, AgentAction],
+) -> ChatMessageOut:
+    extra = dict(message.extra or {})
+    action_data = extra.get("action")
+    if isinstance(action_data, dict):
+        action = actions.get(int(action_data.get("id") or 0))
+        if action:
+            extra["action"] = _agent_action_out(action)
+    return ChatMessageOut(
+        id=message.id,
+        role=message.role,
+        content=message.content,
+        citations=message.citations,
+        extra=extra or None,
+        created_at=message.created_at,
+    )
+
+
+AGENT_TOOL_PROMPT = """
+AGENT_PLANNER_V1。你是个人知识库的唯一操作助手。
+只返回 JSON：{"tool":"工具名","args":{},"reply":"给用户的简短说明"}。
+可用工具：
+- search_knowledge: args.query，查询并回答问题
+- find_similar_knowledge: args.query，仅在用户明确要求相似知识时使用
+- create_knowledge: args.title?, args.content, args.tags?, args.instruction?，启动知识入库
+- list_types: args 无，查看类型树
+- list_pending_reviews: args 无，查看待审核批次
+- start_quiz: args 无，切换到提问模式
+- approve_review: args.job_id，高风险，需要确认
+- delete_knowledge: args.entry_id，高风险，需要确认
+- delete_type: args.type_id, args.knowledge_action(unclassify|move), args.target_type_id?
+- merge_types: args.source_id,args.target_id，高风险
+- rename_type: args.type_id,args.new_name，高风险
+
+普通查询直接选择工具；不要虚构 ID。高风险操作必须选择对应工具，由系统生成确认卡片。
+"""
+
+
+async def _execute_agent_tool(
+    db: AsyncSession,
+    user: User,
+    session: ChatSession,
+    tool: str,
+    args: dict,
+) -> tuple[str, dict]:
+    if tool in {"search_knowledge", "find_similar_knowledge"}:
+        query = str(args.get("query") or "").strip()
+        if not query:
+            return "请提供要搜索的问题。", {}
+        limit = 8 if tool == "find_similar_knowledge" else 4
+        items = await _retrieve_knowledge(user.id, query, limit=limit)
+        citations = [
+            {
+                "id": item.id,
+                "title": item.title or f"知识 {item.id}",
+                "kind": "similar" if tool == "find_similar_knowledge" and index >= 4 else "knowledge",
+                "confidence": 0.8,
+            }
+            for index, item in enumerate(items)
+        ]
+        answer = await chat_text(
+            [
+                {
+                    "role": "system",
+                    "content": (
+                        "优先根据用户知识回答，引用使用 [知识#ID]。"
+                        "知识不足时补充通用知识并明确标记。"
+                        + (
+                            "用户要求相似知识，请额外列出相似条目。"
+                            if tool == "find_similar_knowledge"
+                            else ""
+                        )
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": f"{query}\n\n{await _knowledge_context(items)}",
+                },
+            ]
+        )
+        return answer, {"result_type": "answer", "citations": citations}
+
+    if tool == "create_knowledge":
+        content = str(args.get("content") or "").strip()
+        if not content:
+            return "请提供要录入的知识内容。", {}
+        from app.services.knowledge_pipeline import run_ingest_job, start_background
+
+        tags = args.get("tags") if isinstance(args.get("tags"), list) else []
+        job = IngestJob(
+            user_id=user.id,
+            kind="text",
+            input_text=content,
+            title_hint=str(args.get("title") or "").strip() or None,
+            input_tags=[str(tag)[:50] for tag in tags],
+            instruction=str(args.get("instruction") or "").strip() or None,
+        )
+        db.add(job)
+        await db.commit()
+        await db.refresh(job)
+        start_background(run_ingest_job(job.id, user.id))
+        return (
+            f"已启动知识审核任务 #{job.id}，完成后会通知你整批审核。",
+            {"result_type": "job_started", "job_id": job.id},
+        )
+
+    if tool == "list_types":
+        kinds = list(
+            (
+                await db.scalars(
+                    select(KnowledgeType)
+                    .where(KnowledgeType.user_id == user.id)
+                    .order_by(KnowledgeType.path)
+                )
+            ).all()
+        )
+        return (
+            "当前类型：" + "；".join(kind.path for kind in kinds)
+            if kinds
+            else "当前还没有类型。",
+            {
+                "result_type": "types",
+                "types": [{"id": kind.id, "path": kind.path} for kind in kinds],
+            },
+        )
+
+    if tool == "list_pending_reviews":
+        jobs = list(
+            (
+                await db.scalars(
+                    select(IngestJob)
+                    .where(
+                        IngestJob.user_id == user.id,
+                        IngestJob.status == "pending_review",
+                    )
+                    .order_by(IngestJob.created_at.desc())
+                )
+            ).all()
+        )
+        return (
+            f"当前有 {len(jobs)} 个待审核批次。",
+            {
+                "result_type": "reviews",
+                "jobs": [
+                    {
+                        "id": job.id,
+                        "draft_count": job.draft_count,
+                        "stage": job.stage,
+                    }
+                    for job in jobs
+                ],
+            },
+        )
+
+    if tool == "start_quiz":
+        return (
+            "可以开始提问模式。",
+            {"result_type": "navigate", "target": "quiz"},
+        )
+
+    high_risk = {
+        "approve_review",
+        "delete_knowledge",
+        "delete_type",
+        "merge_types",
+        "rename_type",
+    }
+    if tool in high_risk:
+        labels = {
+            "approve_review": "批准审核批次",
+            "delete_knowledge": "删除知识",
+            "delete_type": "删除类型",
+            "merge_types": "合并类型",
+            "rename_type": "重命名类型",
+        }
+        action = AgentAction(
+            user_id=user.id,
+            session_id=session.id,
+            action_type=tool,
+            payload=args,
+            summary=f"{labels[tool]}：{args}",
+        )
+        db.add(action)
+        await db.flush()
+        return (
+            f"准备执行：{labels[tool]}。请确认后继续。",
+            {
+                "result_type": "pending_action",
+                "action": _agent_action_out(action),
+            },
+        )
+
+    return "这个操作暂不支持。", {"result_type": "error"}
 
 
 async def _retrieve_knowledge(
@@ -97,21 +394,25 @@ async def _retrieve_knowledge(
     except Exception:
         pass
 
+    text_map = await _entry_text_map([item.id for item in items])
     terms = set(query.lower())
     return sorted(
         items,
         key=lambda item: len(
-            terms & set(f"{item.title}\n{item.content}".lower())
+            terms
+            & set(text_map.get(item.id, item.content).lower())
         ),
         reverse=True,
     )[:limit]
 
 
-def _knowledge_context(items: list[KnowledgeItem]) -> str:
+async def _knowledge_context(items: list[KnowledgeItem]) -> str:
     if not items:
         return "用户知识库中没有检索到相关内容。"
+    text_map = await _entry_text_map([item.id for item in items])
     return "\n\n".join(
-        f"[知识#{item.id}] {item.title}\n{item.content}" for item in items
+        f"[知识#{item.id}] {text_map.get(item.id, item.content)}"
+        for item in items
     )
 
 
@@ -166,10 +467,24 @@ async def _chat_messages(
         session.compacted_until_id = compact_candidates[-1].id
         messages = messages[-10:]
 
-    items = await _retrieve_knowledge(session.user_id, user_content)
+    wants_similar = any(
+        keyword in user_content
+        for keyword in ("相似知识", "相关知识点", "关联知识", "相近知识", "还有相关")
+    )
+    items = await _retrieve_knowledge(
+        session.user_id,
+        user_content,
+        limit=8 if wants_similar else 4,
+    )
+    text_map = await _entry_text_map([item.id for item in items])
     citations = [
-        {"id": item.id, "title": item.title, "kind": "knowledge"}
-        for item in items
+        {
+            "id": item.id,
+            "title": item.title or f"知识 {item.id}",
+            "kind": "similar" if wants_similar and index >= 4 else "knowledge",
+            "confidence": 0.8,
+        }
+        for index, item in enumerate(items)
     ]
     system = (
         "你是用户个人知识库的助手。优先基于提供的用户知识回答，并使用 "
@@ -178,7 +493,12 @@ async def _chat_messages(
     )
     if session.summary:
         system += f"\n此前对话摘要：\n{session.summary}"
-    system += f"\n用户知识：\n{_knowledge_context(items)}"
+    system += f"\n用户知识：\n{await _knowledge_context(items)}"
+    if wants_similar:
+        system += (
+            "\n用户明确要求附上相似或关联知识。请在回答后列出额外的相似知识点，"
+            "并区分真正用于回答的知识与补充推荐。"
+        )
 
     history = [
         {"role": message.role, "content": message.content}
@@ -198,10 +518,15 @@ async def create_session(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ChatSession:
+    default_titles = {
+        "retrieval": "知识问答",
+        "quiz": "随堂提问",
+        "agent": "Agent 工作台",
+    }
     session = ChatSession(
         user_id=user.id,
         mode=payload.mode,
-        title=payload.title or ("知识问答" if payload.mode == "retrieval" else "随堂提问"),
+        title=payload.title or default_titles[payload.mode],
     )
     db.add(session)
     await db.commit()
@@ -241,10 +566,189 @@ async def get_session(
             )
         ).all()
     )
+    action_ids: set[int] = set()
+    for message in messages:
+        action_data = (message.extra or {}).get("action")
+        if isinstance(action_data, dict):
+            try:
+                action_ids.add(int(action_data.get("id")))
+            except (TypeError, ValueError):
+                pass
+    actions = {
+        action.id: action
+        for action in (
+            await db.scalars(
+                select(AgentAction).where(
+                    AgentAction.user_id == user.id,
+                    AgentAction.id.in_(action_ids),
+                )
+            )
+        ).all()
+    } if action_ids else {}
     return ChatSessionDetailOut(
         session=ChatSessionOut.model_validate(session),
-        messages=[ChatMessageOut.model_validate(message) for message in messages],
+        messages=[_message_out(message, actions) for message in messages],
     )
+
+
+@router.post("/sessions/{session_id}/agent", response_model=ChatMessageOut)
+async def agent_message(
+    session_id: int,
+    payload: ChatRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ChatMessage:
+    session = await _owned_session(db, session_id, user.id)
+    if session.mode != "agent":
+        raise HTTPException(status_code=409, detail="当前会话不是 Agent 模式")
+    user_message = ChatMessage(
+        session_id=session.id,
+        role="user",
+        content=payload.content,
+    )
+    db.add(user_message)
+    await db.flush()
+
+    plan = await chat_json(
+        system=AGENT_TOOL_PROMPT,
+        user=payload.content,
+    )
+    tool = str(plan.get("tool") or "")
+    args = plan.get("args") if isinstance(plan.get("args"), dict) else {}
+    try:
+        reply, extra = await _execute_agent_tool(db, user, session, tool, args)
+    except Exception as exc:
+        reply = f"操作失败：{str(exc)[:300]}"
+        extra = {"result_type": "error"}
+
+    assistant_message = ChatMessage(
+        session_id=session.id,
+        role="assistant",
+        content=reply,
+        citations=extra.get("citations"),
+        extra={"kind": "agent", **extra},
+    )
+    db.add(assistant_message)
+    await db.flush()
+    if extra.get("citations"):
+        await _record_query_links(
+            db,
+            user.id,
+            session.id,
+            user_message.id,
+            payload.content,
+            extra["citations"],
+        )
+    session.updated_at = utc_now()
+    await db.commit()
+    await db.refresh(assistant_message)
+    return assistant_message
+
+
+async def _execute_confirmed_action(
+    db: AsyncSession,
+    user: User,
+    action: AgentAction,
+) -> dict:
+    args = action.payload
+    if action.action_type == "approve_review":
+        from app.api.knowledge import approve_job
+
+        job = await approve_job(int(args["job_id"]), user, db)
+        return {"job_id": job.id, "status": job.status}
+    if action.action_type == "delete_knowledge":
+        item = await db.get(KnowledgeItem, int(args["entry_id"]))
+        if not item or item.user_id != user.id:
+            raise ValueError("知识不存在")
+        item.deleted_at = utc_now()
+        return {"entry_id": item.id, "deleted": True}
+    if action.action_type == "delete_type":
+        from app.api.knowledge import delete_type_with_strategy
+        from app.schemas.knowledge import TypeDeleteInput
+
+        await delete_type_with_strategy(
+            int(args["type_id"]),
+            TypeDeleteInput(
+                knowledge_action=args.get("knowledge_action", "unclassify"),
+                target_type_id=args.get("target_type_id"),
+            ),
+            user,
+            db,
+        )
+        return {"type_id": int(args["type_id"]), "deleted": True}
+    if action.action_type == "merge_types":
+        from app.api.knowledge import merge_types
+        from app.schemas.knowledge import TypeMergeInput
+
+        kind = await merge_types(
+            TypeMergeInput(
+                source_id=int(args["source_id"]),
+                target_id=int(args["target_id"]),
+            ),
+            user,
+            db,
+        )
+        return {"type_id": kind.id, "path": kind.path}
+    if action.action_type == "rename_type":
+        from app.api.knowledge import update_type
+        from app.schemas.knowledge import KnowledgeTypeUpdate
+
+        kind = await update_type(
+            int(args["type_id"]),
+            KnowledgeTypeUpdate(name=str(args["new_name"])),
+            user,
+            db,
+        )
+        return {"type_id": kind.id, "path": kind.path}
+    raise ValueError("不支持的动作")
+
+
+@router.post("/actions/{action_id}/confirm", response_model=AgentActionOut)
+async def confirm_agent_action(
+    action_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AgentAction:
+    action = await db.get(AgentAction, action_id)
+    if not action or action.user_id != user.id:
+        raise HTTPException(status_code=404, detail="待确认动作不存在")
+    if action.status != "pending_confirmation":
+        raise HTTPException(status_code=409, detail="该动作已经处理")
+    action.status = "executing"
+    await db.commit()
+    try:
+        action.result = await _execute_confirmed_action(db, user, action)
+        action.status = "completed"
+        action.executed_at = utc_now()
+        await db.commit()
+    except Exception as exc:
+        await db.rollback()
+        action = await db.get(AgentAction, action_id)
+        if action:
+            action.status = "failed"
+            action.error = str(exc)[:1000]
+            action.executed_at = utc_now()
+            await db.commit()
+        raise HTTPException(status_code=409, detail=str(exc))
+    await db.refresh(action)
+    return action
+
+
+@router.post("/actions/{action_id}/reject", response_model=AgentActionOut)
+async def reject_agent_action(
+    action_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AgentAction:
+    action = await db.get(AgentAction, action_id)
+    if not action or action.user_id != user.id:
+        raise HTTPException(status_code=404, detail="待确认动作不存在")
+    if action.status != "pending_confirmation":
+        raise HTTPException(status_code=409, detail="该动作已经处理")
+    action.status = "rejected"
+    await db.commit()
+    await db.refresh(action)
+    return action
 
 
 @router.post("/sessions/{session_id}/messages/stream")
@@ -258,13 +762,14 @@ async def stream_message(
     if session.mode != "retrieval":
         raise HTTPException(status_code=409, detail="当前会话不是检索模式")
 
-    db.add(
-        ChatMessage(
-            session_id=session.id,
-            role="user",
-            content=payload.content,
-        )
+    user_message = ChatMessage(
+        session_id=session.id,
+        role="user",
+        content=payload.content,
     )
+    db.add(user_message)
+    await db.flush()
+    user_message_id = user_message.id
     session.updated_at = utc_now()
     await db.commit()
 
@@ -278,13 +783,21 @@ async def stream_message(
                 answer += token
                 yield f"event: token\ndata: {json.dumps({'text': token}, ensure_ascii=False)}\n\n"
             async with async_session() as stream_db:
-                stream_db.add(
-                    ChatMessage(
-                        session_id=session.id,
-                        role="assistant",
-                        content=answer,
-                        citations=citations,
-                    )
+                assistant_message = ChatMessage(
+                    session_id=session.id,
+                    role="assistant",
+                    content=answer,
+                    citations=citations,
+                )
+                stream_db.add(assistant_message)
+                await stream_db.flush()
+                await _record_query_links(
+                    stream_db,
+                    session.user_id,
+                    session.id,
+                    user_message_id,
+                    payload.content,
+                    citations,
                 )
                 current = await stream_db.get(ChatSession, session.id)
                 if current:
@@ -339,6 +852,7 @@ async def _generate_question(user_id: int, session_id: int) -> QuizQuestion:
         raise HTTPException(status_code=409, detail="知识库为空，无法生成题目")
 
     question_type = random.choice(["mcq", "fill_blank", "short_answer"])
+    source_text = await _entry_text_map([source.id for source in sources])
     generated = await chat_json(
         system=(
             "你是出题助手。根据给定知识生成一道题，只返回 JSON："
@@ -349,7 +863,10 @@ async def _generate_question(user_id: int, session_id: int) -> QuizQuestion:
         ),
         user=(
             f"题型：{question_type}\n"
-            + "\n\n".join(f"{item.title}\n{item.content}" for item in sources)
+            + "\n\n".join(
+                source_text.get(item.id, item.content)
+                for item in sources
+            )
         ),
     )
     question = str(generated.get("question") or "").strip()

@@ -36,6 +36,18 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/review',
+      name: 'review',
+      component: () => import('@/view/ReviewCenter.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/types',
+      name: 'types',
+      component: () => import('@/view/TypeManager.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/assistant',
       name: 'assistant',
       component: () => import('@/view/Assistant.vue'),

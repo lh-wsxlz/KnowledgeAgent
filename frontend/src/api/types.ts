@@ -36,17 +36,32 @@ export interface ListUsersParams {
   limit?: number
 }
 
-export interface Category {
-  id: number
-  name: string
-  created_at: string
-}
-
 export interface KnowledgeType {
   id: number
+  parent_id: number | null
   name: string
+  path: string
+  description: string | null
+  depth: number
   created_by_ai: boolean
   created_at: string
+  children?: KnowledgeType[]
+}
+
+export interface KnowledgeTypeSuggestion {
+  action: 'merge' | 'rename'
+  source_id: number
+  target_id: number | null
+  new_name: string | null
+  reason: string
+}
+
+export interface KnowledgeTypeDeleteImpact {
+  type_id: number
+  path: string
+  knowledge_count: number
+  child_count: number
+  sample_titles: string[]
 }
 
 export interface IngestJob {
@@ -70,13 +85,29 @@ export interface IngestJobEvent {
   created_at: string
 }
 
+export interface KnowledgeQueryLink {
+  id: number
+  question_text: string
+  source_type: string
+  confidence: number
+  created_at: string
+  last_seen_at: string
+}
+
 export interface KnowledgeItem {
   id: number
   source_job_id: number | null
-  category_id: number | null
   type_id: number | null
-  title: string
+  type_path: string | null
+  suggested_type_path: string[] | null
+  type_confidence: number | null
+  type_reason: string | null
+  title: string | null
+  query_links: KnowledgeQueryLink[]
+  tags: string[]
   content: string
+  content_format: string
+  summary: string | null
   status: string
   ai_notes: Array<{ kind?: string; message?: string }> | null
   created_at: string
@@ -97,13 +128,24 @@ export interface JobDetail {
 }
 
 export interface KnowledgeListParams {
-  category_id?: number
+  type_id?: number
   date_from?: string
   date_to?: string
+  query?: string
   title_keyword?: string
   content_keyword?: string
   offset?: number
   limit?: number
+}
+
+export interface KnowledgeDashboard {
+  total_knowledge: number
+  question_count: number
+  pending_review: number
+  active_jobs: number
+  recent_knowledge: KnowledgeItem[]
+  pending_batches: IngestJob[]
+  active_batch_list: IngestJob[]
 }
 
 export interface Notification {
@@ -118,7 +160,7 @@ export interface Notification {
 
 export interface ChatSession {
   id: number
-  mode: 'retrieval' | 'quiz'
+  mode: 'retrieval' | 'quiz' | 'agent'
   title: string
   summary: string | null
   created_at: string
@@ -137,6 +179,18 @@ export interface ChatMessage {
 export interface ChatSessionDetail {
   session: ChatSession
   messages: ChatMessage[]
+}
+
+export interface AgentAction {
+  id: number
+  action_type: string
+  payload: Record<string, unknown>
+  summary: string
+  status: string
+  result: Record<string, unknown> | null
+  error: string | null
+  created_at: string
+  executed_at: string | null
 }
 
 export interface QuizQuestion {
