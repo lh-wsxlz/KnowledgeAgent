@@ -1,17 +1,20 @@
-<script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+﻿<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute, type RouteLocationRaw } from 'vue-router'
 
 import {
   ApiError,
   answerQuizQuestion,
   confirmAgentAction,
   createChatSession,
+  deleteChatSession,
   getChatSession,
   getQuestionExplanation,
   listChatSessions,
+  listPendingAgentActions,
   nextQuizQuestion,
   rejectAgentAction,
+  renameChatSession,
   sendAgentMessage,
   streamRetrievalMessage,
   type AgentAction,
@@ -30,6 +33,8 @@ const errorMessage = ref('')
 const input = ref('')
 const streaming = ref(false)
 const messageList = ref<HTMLElement | null>(null)
+const pendingActions = ref<AgentAction[]>([])
+const consumedPrompt = ref('')
 
 const question = ref<QuizQuestion | null>(null)
 const answerText = ref('')
@@ -71,16 +76,62 @@ async function loadSession(session: ChatSession) {
   }
 }
 
-async function loadSessions() {
+async function loadSessions(preferredMode: 'retrieval' | 'quiz' | 'agent' = 'agent') {
   try {
     sessions.value = await listChatSessions()
-    if (sessions.value[0]) {
-      await loadSession(sessions.value[0])
+    const session = sessions.value.find((item) => item.mode === preferredMode)
+    if (session) {
+      await loadSession(session)
     } else {
-      await startSession('agent')
+      await startSession(preferredMode)
     }
   } catch (error) {
     errorMessage.value = errorText(error, '会话列表加载失败')
+  }
+}
+
+async function renameSession(session: ChatSession) {
+  const title = window.prompt('输入新的会话名称', session.title)?.trim().slice(0, 100)
+  if (!title || title === session.title) return
+  try {
+    Object.assign(session, await renameChatSession(session.id, title))
+    if (activeSession.value?.id === session.id) {
+      activeSession.value = session
+    }
+  } catch (error) {
+    errorMessage.value = errorText(error, '会话改名失败')
+  }
+}
+
+async function removeSession(session: ChatSession) {
+  if (!window.confirm(`确定删除会话“${session.title}”吗？`)) return
+  const mode = session.mode
+  const wasActive = activeSession.value?.id === session.id
+  try {
+    await deleteChatSession(session.id)
+    sessions.value = sessions.value.filter((item) => item.id !== session.id)
+    await loadPendingActions()
+    if (!wasActive) return
+    const next = sessions.value.find((item) => item.mode === mode)
+    if (next) {
+      await loadSession(next)
+    } else {
+      activeSession.value = null
+      messages.value = []
+      question.value = null
+      answerResult.value = null
+      await startSession(mode)
+    }
+  } catch (error) {
+    errorMessage.value = errorText(error, '会话删除失败')
+  }
+}
+
+async function loadPendingActions() {
+  try {
+    pendingActions.value = await listPendingAgentActions()
+  } catch (error) {
+    errorMessage.value = errorText(error, 'Agent 待确认动作加载失败')
   }
 }
 
@@ -117,6 +168,7 @@ async function sendAgent() {
     await sendAgentMessage(activeSession.value.id, content)
     const detail = await getChatSession(activeSession.value.id)
     messages.value = detail.messages
+    await loadPendingActions()
     await scrollToBottom()
   } catch (error) {
     errorMessage.value = errorText(error, 'Agent 操作失败')
@@ -205,6 +257,7 @@ async function confirmAction(message: ChatMessage) {
     const result = await confirmAgentAction(action.id)
     action.status = result.status
     action.result = result.result
+    await loadPendingActions()
   } catch (error) {
     errorMessage.value = errorText(error, '执行 Agent 动作失败')
     if (activeSession.value) {
@@ -219,12 +272,92 @@ async function rejectAction(message: ChatMessage) {
   try {
     const result = await rejectAgentAction(action.id)
     action.status = result.status
+    await loadPendingActions()
   } catch (error) {
     errorMessage.value = errorText(error, '取消 Agent 动作失败')
     if (activeSession.value) {
       messages.value = (await getChatSession(activeSession.value.id)).messages
     }
   }
+}
+
+async function confirmPendingAction(action: AgentAction) {
+  try {
+    const result = await confirmAgentAction(action.id)
+    action.status = result.status
+    action.result = result.result
+    await loadPendingActions()
+    if (activeSession.value?.id === action.session_id) {
+      messages.value = (await getChatSession(activeSession.value.id)).messages
+    }
+  } catch (error) {
+    errorMessage.value = errorText(error, '执行 Agent 动作失败')
+  }
+}
+
+async function rejectPendingAction(action: AgentAction) {
+  try {
+    const result = await rejectAgentAction(action.id)
+    action.status = result.status
+    await loadPendingActions()
+  } catch (error) {
+    errorMessage.value = errorText(error, '取消 Agent 动作失败')
+  }
+}
+
+async function openActionSession(action: AgentAction) {
+  if (!action.session_id) return
+  const session = sessions.value.find((item) => item.id === action.session_id)
+  if (session) {
+    await loadSession(session)
+  } else {
+    await loadSessions()
+    const refreshed = sessions.value.find((item) => item.id === action.session_id)
+    if (refreshed) await loadSession(refreshed)
+  }
+}
+
+function actionPage(action: AgentAction): RouteLocationRaw {
+  if (action.action_type.includes('type')) return { name: 'types' }
+  if (action.action_type === 'delete_wrong_question') return { name: 'wrong-questions' }
+  if (['approve_review', 'reject_review'].includes(action.action_type)) {
+    return { name: 'review' }
+  }
+  if (['update_knowledge', 'delete_knowledge'].includes(action.action_type)) {
+    const entryId = Number(action.payload.entry_id)
+    return entryId
+      ? { name: 'knowledge', query: { detailId: String(entryId) } }
+      : { name: 'knowledge' }
+  }
+  return { name: 'knowledge' }
+}
+
+function resultLink(message: ChatMessage): RouteLocationRaw | null {
+  const extra = message.extra || {}
+  if (extra.result_type === 'types') return { name: 'types' }
+  if (extra.result_type === 'reviews') return { name: 'review' }
+  if (extra.result_type === 'wrong_questions') return { name: 'wrong-questions' }
+  if (extra.result_type === 'dashboard') return { name: 'home' }
+  if (extra.result_type === 'knowledge_detail') {
+    const knowledge = extra.knowledge as { id?: number } | undefined
+    return knowledge?.id
+      ? { name: 'knowledge', query: { detailId: String(knowledge.id) } }
+      : { name: 'knowledge' }
+  }
+  if (extra.result_type === 'job_detail' || extra.result_type === 'job_started') {
+    return { name: 'knowledge' }
+  }
+  return null
+}
+
+function resultLabel(message: ChatMessage): string {
+  const type = message.extra?.result_type
+  if (type === 'types') return '打开类型管理'
+  if (type === 'reviews') return '打开审核中心'
+  if (type === 'wrong_questions') return '打开错题本'
+  if (type === 'dashboard') return '返回工作台'
+  if (type === 'knowledge_detail') return '打开知识详情'
+  return '查看任务'
 }
 
 async function loadNextQuestion() {
@@ -286,12 +419,34 @@ async function showExplanation() {
   }
 }
 
-onMounted(async () => {
-  await loadSessions()
-  if (route.query.mode === 'agent') {
-    await switchMode('agent')
+async function handleRoutePrompt() {
+  const raw = route.query.prompt
+  const prompt = typeof raw === 'string' ? raw.trim() : ''
+  if (!prompt || prompt === consumedPrompt.value) return
+  consumedPrompt.value = prompt
+  await switchMode('agent')
+  input.value = prompt
+  await sendAgent()
+}
+
+async function handleRouteMode() {
+  const mode = route.query.mode
+  if (mode === 'retrieval' || mode === 'quiz' || mode === 'agent') {
+    await switchMode(mode)
   }
+}
+
+onMounted(async () => {
+  await loadPendingActions()
+  const mode = route.query.mode
+  const initialMode =
+    mode === 'retrieval' || mode === 'quiz' || mode === 'agent' ? mode : 'agent'
+  await loadSessions(initialMode)
+  await handleRoutePrompt()
 })
+
+watch(() => route.query.prompt, handleRoutePrompt)
+watch(() => route.query.mode, handleRouteMode)
 </script>
 
 <template>
@@ -318,24 +473,46 @@ onMounted(async () => {
           提问模式
         </button>
       </div>
+      <section v-if="pendingActions.length" class="pending-action-list">
+        <div>
+          <strong>待确认操作</strong>
+          <span>{{ pendingActions.length }}</span>
+        </div>
+        <article v-for="action in pendingActions" :key="action.id">
+          <p>{{ action.summary }}</p>
+          <div>
+            <button class="text-button" @click="openActionSession(action)">打开会话</button>
+            <RouterLink class="text-button" :to="actionPage(action)">手动处理</RouterLink>
+            <button class="text-button" @click="rejectPendingAction(action)">取消</button>
+            <button class="text-button text-danger" @click="confirmPendingAction(action)">
+              确认
+            </button>
+          </div>
+        </article>
+      </section>
       <div class="session-list">
-        <button
+        <article
           v-for="session in sessions"
           :key="session.id"
           :class="{ active: session.id === activeSession?.id }"
-          @click="loadSession(session)"
         >
-          <strong>{{ session.title }}</strong>
-          <span>
-            {{
-              session.mode === 'agent'
-                ? 'Agent'
-                : session.mode === 'retrieval'
-                  ? '检索'
-                  : '答题'
-            }}
-          </span>
-        </button>
+          <button class="session-select" @click="loadSession(session)">
+            <strong>{{ session.title }}</strong>
+            <span>
+              {{
+                session.mode === 'agent'
+                  ? 'Agent'
+                  : session.mode === 'retrieval'
+                    ? '检索'
+                    : '答题'
+              }}
+            </span>
+          </button>
+          <div class="session-actions">
+            <button @click="renameSession(session)">改名</button>
+            <button class="text-danger" @click="removeSession(session)">删除</button>
+          </div>
+        </article>
       </div>
       <RouterLink class="wrong-link" :to="{ name: 'wrong-questions' }">
         打开错题本
@@ -397,14 +574,24 @@ onMounted(async () => {
               <button class="button button-quiet button-small" @click="rejectAction(message)">
                 取消
               </button>
+              <RouterLink
+                v-if="agentAction(message)"
+                class="button button-quiet button-small"
+                :to="actionPage(agentAction(message)!)"
+              >
+                手动处理
+              </RouterLink>
             </div>
             <span v-else>
               状态：{{ actionStatus(message) }}
             </span>
           </div>
-          <div v-if="message.extra?.result_type === 'job_started'" class="agent-result-actions">
-            <RouterLink class="button button-quiet button-small" :to="{ name: 'knowledge' }">
-              查看任务
+          <div v-if="resultLink(message)" class="agent-result-actions">
+            <RouterLink
+              class="button button-quiet button-small"
+              :to="resultLink(message)!"
+            >
+              {{ resultLabel(message) }}
             </RouterLink>
           </div>
           <div v-if="message.extra?.result_type === 'navigate' && message.extra?.target === 'quiz'" class="agent-result-actions">
@@ -533,7 +720,7 @@ onMounted(async () => {
 .session-panel,
 .chat-panel {
   border: 1px solid var(--line);
-  border-radius: 22px;
+  border-radius: 8px;
   background: var(--surface);
   box-shadow: var(--shadow-soft);
 }
@@ -555,14 +742,14 @@ onMounted(async () => {
   grid-template-columns: repeat(3, 1fr);
   gap: 4px;
   padding: 4px;
-  border-radius: 11px;
+  border-radius: 4px;
   background: #efefe9;
 }
 
 .mode-tabs button {
   padding: 8px 4px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   background: transparent;
   color: var(--muted);
   font-size: 11px;
@@ -573,6 +760,47 @@ onMounted(async () => {
   color: var(--ink);
 }
 
+.pending-action-list {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #e5d3a8;
+  border-radius: 6px;
+  background: #fffaf0;
+}
+
+.pending-action-list > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  color: #775a20;
+  font-size: 12px;
+}
+
+.pending-action-list article {
+  display: grid;
+  gap: 6px;
+}
+
+.pending-action-list p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.pending-action-list article > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pending-action-list a {
+  color: var(--accent-strong);
+}
+
 .session-list {
   display: grid;
   align-content: start;
@@ -580,20 +808,46 @@ onMounted(async () => {
   overflow-y: auto;
 }
 
-.session-list button {
-  display: grid;
+.session-list article {
+  display: flex;
+  align-items: center;
   gap: 4px;
-  padding: 10px;
+  padding: 4px;
+  border-radius: 4px;
+}
+
+.session-list article:hover,
+.session-list article.active {
+  background: var(--accent-soft);
+}
+
+.session-select {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px;
   border: 0;
-  border-radius: 10px;
   background: transparent;
   color: var(--ink);
   text-align: left;
 }
 
-.session-list button:hover,
-.session-list button.active {
-  background: var(--accent-soft);
+.session-actions {
+  display: flex;
+  gap: 3px;
+}
+
+.session-actions button {
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.session-actions button:hover {
+  color: var(--ink);
 }
 
 .session-list strong {
@@ -667,7 +921,7 @@ onMounted(async () => {
 .message-bubble {
   max-width: min(720px, 86%);
   padding: 12px 15px;
-  border-radius: 16px;
+  border-radius: 6px;
   font-size: 13px;
   line-height: 1.75;
   white-space: pre-wrap;
@@ -679,7 +933,7 @@ onMounted(async () => {
 
 .message-bubble.user {
   align-self: flex-end;
-  border-bottom-right-radius: 4px;
+  border-bottom-right-radius: 2px;
   background: var(--accent-strong);
   color: #fff;
 }
@@ -687,7 +941,7 @@ onMounted(async () => {
 .message-bubble.assistant {
   align-self: flex-start;
   border: 1px solid var(--line);
-  border-bottom-left-radius: 4px;
+  border-bottom-left-radius: 2px;
   background: #fff;
 }
 
@@ -712,7 +966,7 @@ onMounted(async () => {
   margin-top: 10px;
   padding: 12px;
   border: 1px solid #e2ca94;
-  border-radius: 10px;
+  border-radius: 4px;
   background: #fff8e9;
   color: #6d5528;
   font-size: 12px;
@@ -737,7 +991,7 @@ onMounted(async () => {
   width: min(760px, 94%);
   padding: 18px;
   border: 1px solid #b8d1c6;
-  border-radius: 18px;
+  border-radius: 8px;
   background: #fbfffc;
 }
 
@@ -786,7 +1040,7 @@ onMounted(async () => {
 .explanation-box {
   margin: 12px 0 0;
   padding: 12px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: #f7f2e7;
   color: #665735;
   font-size: 12px;
@@ -803,7 +1057,7 @@ onMounted(async () => {
   gap: 7px;
   margin-top: 14px;
   padding: 13px;
-  border-radius: 12px;
+  border-radius: 6px;
   font-size: 12px;
 }
 
@@ -858,7 +1112,7 @@ onMounted(async () => {
 .mcq-modal {
   width: min(680px, 100%);
   padding: 28px;
-  border-radius: 22px;
+  border-radius: 8px;
   background: var(--surface);
   box-shadow: 0 30px 90px rgb(14 31 24 / 28%);
 }
@@ -878,7 +1132,7 @@ onMounted(async () => {
 .option-list button {
   padding: 14px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: #fff;
   color: var(--ink);
   text-align: left;

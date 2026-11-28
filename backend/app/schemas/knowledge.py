@@ -5,9 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class KnowledgeTypeCreate(BaseModel):
-    parent_id: int | None = None
     name: str = Field(min_length=1, max_length=50)
-    path: list[str] | None = None
     description: str | None = Field(default=None, max_length=500)
 
 
@@ -15,26 +13,15 @@ class KnowledgeTypeOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    parent_id: int | None
     name: str
-    path: str
     description: str | None
-    depth: int
     created_by_ai: bool
     created_at: datetime
-
-
-class KnowledgeTypeTreeOut(KnowledgeTypeOut):
-    children: list["KnowledgeTypeTreeOut"] = Field(default_factory=list)
 
 
 class KnowledgeTypeUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=50)
     description: str | None = Field(default=None, max_length=500)
-
-
-class KnowledgeTypeMove(BaseModel):
-    parent_id: int | None
 
 
 class TypeMergeInput(BaseModel):
@@ -44,9 +31,8 @@ class TypeMergeInput(BaseModel):
 
 class TypeDeleteImpactOut(BaseModel):
     type_id: int
-    path: str
+    name: str
     knowledge_count: int
-    child_count: int
     sample_titles: list[str]
 
 
@@ -114,8 +100,8 @@ class KnowledgeOut(BaseModel):
     id: int
     source_job_id: int | None
     type_id: int | None
-    type_path: str | None
-    suggested_type_path: list[str] | None
+    type_name: str | None
+    suggested_type_name: str | None
     type_confidence: float | None
     type_reason: str | None
     title: str | None
@@ -151,6 +137,7 @@ class KnowledgeListOut(BaseModel):
 class DashboardOut(BaseModel):
     total_knowledge: int
     question_count: int
+    pending_agent_actions: int
     pending_review: int
     active_jobs: int
     recent_knowledge: list[KnowledgeOut]

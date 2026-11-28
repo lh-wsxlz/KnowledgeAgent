@@ -41,9 +41,29 @@ export async function rejectAgentAction(actionId: number): Promise<AgentAction> 
   return data
 }
 
+export async function listPendingAgentActions(): Promise<AgentAction[]> {
+  const { data } = await apiClient.get<AgentAction[]>('/assistant/actions/pending')
+  return data
+}
+
 export async function listChatSessions(): Promise<ChatSession[]> {
   const { data } = await apiClient.get<ChatSession[]>('/assistant/sessions')
   return data
+}
+
+export async function renameChatSession(
+  sessionId: number,
+  title: string,
+): Promise<ChatSession> {
+  const { data } = await apiClient.patch<ChatSession>(
+    `/assistant/sessions/${sessionId}`,
+    { title },
+  )
+  return data
+}
+
+export async function deleteChatSession(sessionId: number): Promise<void> {
+  await apiClient.delete(`/assistant/sessions/${sessionId}`)
 }
 
 export async function getChatSession(sessionId: number): Promise<ChatSessionDetail> {

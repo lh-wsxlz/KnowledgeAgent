@@ -20,7 +20,7 @@ from app.models.users import utc_now
 class KnowledgeType(Base):
     __tablename__ = "knowledge_types"
     __table_args__ = (
-        UniqueConstraint("user_id", "path", name="uq_knowledge_type_user_path"),
+        UniqueConstraint("user_id", "normalized_name", name="uq_knowledge_type_user_name"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
@@ -28,16 +28,9 @@ class KnowledgeType(Base):
         ForeignKey("users.id", ondelete="CASCADE"),
         index=True,
     )
-    parent_id: Mapped[int | None] = mapped_column(
-        ForeignKey("knowledge_types.id", ondelete="CASCADE"),
-        nullable=True,
-        index=True,
-    )
     name: Mapped[str] = mapped_column(String(50))
-    path: Mapped[str] = mapped_column(String(255), index=True)
     normalized_name: Mapped[str] = mapped_column(String(50))
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    depth: Mapped[int] = mapped_column(Integer, default=0)
     created_by_ai: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
@@ -113,7 +106,7 @@ class KnowledgeItem(Base):
     content: Mapped[str] = mapped_column(LONGTEXT)
     content_format: Mapped[str] = mapped_column(String(20), default="mixed")
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
-    suggested_type_path: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    suggested_type_name: Mapped[str | None] = mapped_column(String(50), nullable=True)
     type_confidence: Mapped[float | None] = mapped_column(nullable=True)
     type_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="pending_review", index=True)

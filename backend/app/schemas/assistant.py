@@ -9,6 +9,10 @@ class ChatSessionCreate(BaseModel):
     title: str | None = Field(default=None, max_length=100)
 
 
+class ChatSessionUpdate(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+
+
 class ChatSessionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -44,6 +48,7 @@ class AgentActionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    session_id: int | None
     action_type: str
     payload: dict
     summary: str

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -100,7 +100,7 @@ onMounted(load)
   gap: 9px;
   padding: 22px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
   text-align: left;
@@ -133,7 +133,7 @@ onMounted(load)
   min-height: 340px;
   place-items: center;
   border: 1px dashed var(--line);
-  border-radius: 20px;
+  border-radius: 8px;
   color: var(--muted);
 }
 

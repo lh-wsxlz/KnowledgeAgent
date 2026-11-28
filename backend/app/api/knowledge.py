@@ -30,6 +30,7 @@ from app.models.knowledge import (
     KnowledgeTag,
     KnowledgeType,
 )
+from app.models.assistant import AgentAction
 from app.models.users import User, utc_now
 from app.schemas.knowledge import (
     DashboardOut,
@@ -40,9 +41,7 @@ from app.schemas.knowledge import (
     KnowledgeOut,
     KnowledgeQueryLinkOut,
     KnowledgeTypeCreate,
-    KnowledgeTypeMove,
     KnowledgeTypeOut,
-    KnowledgeTypeTreeOut,
     KnowledgeTypeUpdate,
     KnowledgeUpdate,
     RevisionRequest,
@@ -63,10 +62,8 @@ from app.services.knowledge_pipeline import (
     start_background,
 )
 from app.services.taxonomy import (
-    MAX_TYPE_DEPTH,
-    ensure_type_path,
+    ensure_type,
     get_owned_type,
-    move_type_node,
     normalize_text,
     normalize_type_name,
 )
@@ -165,10 +162,10 @@ async def _knowledge_outputs(
     for entry_id, tag_name in tag_rows:
         tags_by_entry.setdefault(entry_id, []).append(tag_name)
     type_ids = {item.type_id for item in items if item.type_id is not None}
-    type_paths: dict[int, str] = {}
+    type_names: dict[int, str] = {}
     if type_ids:
-        type_paths = {
-            kind.id: kind.path
+        type_names = {
+            kind.id: kind.name
             for kind in (
                 await db.scalars(
                     select(KnowledgeType).where(KnowledgeType.id.in_(type_ids))
@@ -180,8 +177,8 @@ async def _knowledge_outputs(
             id=item.id,
             source_job_id=item.source_job_id,
             type_id=item.type_id,
-            type_path=type_paths.get(item.type_id) if item.type_id else None,
-            suggested_type_path=item.suggested_type_path,
+            type_name=type_names.get(item.type_id) if item.type_id else None,
+            suggested_type_name=item.suggested_type_name,
             type_confidence=item.type_confidence,
             type_reason=item.type_reason,
             title=item.title,
@@ -248,48 +245,10 @@ async def list_types(
             await db.scalars(
                 select(KnowledgeType)
                 .where(KnowledgeType.user_id == user.id)
-                .order_by(KnowledgeType.path)
+                .order_by(KnowledgeType.name)
             )
         ).all()
     )
-
-
-@router.get("/types/tree", response_model=list[KnowledgeTypeTreeOut])
-async def type_tree(
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> list[dict]:
-    rows = list(
-        (
-            await db.scalars(
-                select(KnowledgeType)
-                .where(KnowledgeType.user_id == user.id)
-                .order_by(KnowledgeType.path)
-            )
-        ).all()
-    )
-    nodes = {
-        kind.id: {
-            "id": kind.id,
-            "parent_id": kind.parent_id,
-            "name": kind.name,
-            "path": kind.path,
-            "description": kind.description,
-            "depth": kind.depth,
-            "created_by_ai": kind.created_by_ai,
-            "created_at": kind.created_at,
-            "children": [],
-        }
-        for kind in rows
-    }
-    roots: list[dict] = []
-    for kind in rows:
-        node = nodes[kind.id]
-        if kind.parent_id and kind.parent_id in nodes:
-            nodes[kind.parent_id]["children"].append(node)
-        else:
-            roots.append(node)
-    return roots
 
 
 @router.post(
@@ -305,37 +264,17 @@ async def create_type(
     name = normalize_type_name(payload.name)
     if not name:
         raise HTTPException(status_code=422, detail="类型名称不能为空")
-    parent = await _type_for_user(db, payload.parent_id, user.id)
-    if parent and parent.depth >= MAX_TYPE_DEPTH - 1:
-        raise HTTPException(status_code=400, detail="类型最多支持三层")
-    path_parts = (
-        [
-            normalize_type_name(segment)
-            for segment in payload.path[:MAX_TYPE_DEPTH]
-            if normalize_type_name(segment)
-        ]
-        if payload.path
-        else ([*parent.path.split("/"), name] if parent else [name])
-    )
-    if not path_parts:
-        raise HTTPException(status_code=422, detail="类型路径不能为空")
-    path = "/".join(path_parts)
     existing = await db.scalar(
         select(KnowledgeType).where(
             KnowledgeType.user_id == user.id,
-            KnowledgeType.path == path,
+            KnowledgeType.normalized_name == normalize_text(name),
         )
     )
     if existing:
         raise HTTPException(status_code=409, detail="知识类型已存在")
-    kind = await ensure_type_path(
-        db,
-        user.id,
-        path_parts,
-        description=payload.description,
-    )
+    kind = await ensure_type(db, user.id, name, description=payload.description)
     if not kind:
-        raise HTTPException(status_code=422, detail="类型路径无效")
+        raise HTTPException(status_code=422, detail="类型名称无效")
     await db.commit()
     await db.refresh(kind)
     return kind
@@ -351,45 +290,24 @@ async def update_type(
     kind = await _type_for_user(db, type_id, user.id)
     if not kind:
         raise HTTPException(status_code=404, detail="类型不存在")
-    parent = await db.get(KnowledgeType, kind.parent_id) if kind.parent_id else None
-    try:
-        kind = await move_type_node(
-            db,
-            user.id,
-            kind,
-            parent=parent,
-            new_name=payload.name or kind.name,
+    if payload.name:
+        name = normalize_type_name(payload.name)
+        if not name:
+            raise HTTPException(status_code=422, detail="类型名称不能为空")
+        normalized_name = normalize_text(name)
+        conflict = await db.scalar(
+            select(KnowledgeType.id).where(
+                KnowledgeType.user_id == user.id,
+                KnowledgeType.normalized_name == normalized_name,
+                KnowledgeType.id != kind.id,
+            )
         )
-    except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
+        if conflict:
+            raise HTTPException(status_code=409, detail="知识类型已存在")
+        kind.name = name
+        kind.normalized_name = normalized_name
     if payload.description is not None:
         kind.description = payload.description
-    await db.commit()
-    await db.refresh(kind)
-    return kind
-
-
-@router.post("/types/{type_id}/move", response_model=KnowledgeTypeOut)
-async def move_type(
-    type_id: int,
-    payload: KnowledgeTypeMove,
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> KnowledgeType:
-    kind = await _type_for_user(db, type_id, user.id)
-    if not kind:
-        raise HTTPException(status_code=404, detail="类型不存在")
-    parent = await _type_for_user(db, payload.parent_id, user.id)
-    try:
-        kind = await move_type_node(
-            db,
-            user.id,
-            kind,
-            parent=parent,
-            new_name=kind.name,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
     await db.commit()
     await db.refresh(kind)
     return kind
@@ -404,10 +322,6 @@ async def delete_type(
     kind = await _type_for_user(db, type_id, user.id)
     if not kind:
         raise HTTPException(status_code=404, detail="类型不存在")
-    if await db.scalar(
-        select(KnowledgeType.id).where(KnowledgeType.parent_id == kind.id).limit(1)
-    ):
-        raise HTTPException(status_code=409, detail="请先移动或删除子类型")
     if await db.scalar(
         select(KnowledgeItem.id).where(KnowledgeItem.type_id == kind.id).limit(1)
     ):
@@ -436,14 +350,6 @@ async def type_delete_impact(
         )
         or 0
     )
-    child_count = int(
-        await db.scalar(
-            select(func.count())
-            .select_from(KnowledgeType)
-            .where(KnowledgeType.parent_id == kind.id)
-        )
-        or 0
-    )
     samples = list(
         (
             await db.scalars(
@@ -469,9 +375,8 @@ async def type_delete_impact(
         sample_titles.append(question or f"知识 {item.id}")
     return TypeDeleteImpactOut(
         type_id=kind.id,
-        path=kind.path,
+        name=kind.name,
         knowledge_count=knowledge_count,
-        child_count=child_count,
         sample_titles=sample_titles,
     )
 
@@ -486,26 +391,6 @@ async def delete_type_with_strategy(
     kind = await _type_for_user(db, type_id, user.id)
     if not kind:
         raise HTTPException(status_code=404, detail="类型不存在")
-    parent = await db.get(KnowledgeType, kind.parent_id) if kind.parent_id else None
-    children = list(
-        (
-            await db.scalars(
-                select(KnowledgeType).where(KnowledgeType.parent_id == kind.id)
-            )
-        ).all()
-    )
-    for child in children:
-        try:
-            await move_type_node(
-                db,
-                user.id,
-                child,
-                parent=parent,
-                new_name=child.name,
-            )
-        except ValueError as exc:
-            raise HTTPException(status_code=409, detail=str(exc))
-
     target_type_id = None
     if payload.knowledge_action == "move":
         target = await _type_for_user(db, payload.target_type_id, user.id)
@@ -533,28 +418,6 @@ async def merge_types(
         raise HTTPException(status_code=404, detail="类型不存在")
     if source.id == target.id:
         raise HTTPException(status_code=400, detail="不能合并到自身")
-    if target.path.startswith(f"{source.path}/"):
-        raise HTTPException(status_code=400, detail="不能合并到源类型的子类型")
-    children = list(
-        (
-            await db.scalars(
-                select(KnowledgeType)
-                .where(KnowledgeType.parent_id == source.id)
-                .order_by(KnowledgeType.id)
-            )
-        ).all()
-    )
-    for child in children:
-        try:
-            await move_type_node(
-                db,
-                user.id,
-                child,
-                parent=target,
-                new_name=child.name,
-            )
-        except ValueError as exc:
-            raise HTTPException(status_code=409, detail=str(exc))
     await db.execute(
         KnowledgeItem.__table__.update()
         .where(KnowledgeItem.type_id == source.id)
@@ -576,7 +439,7 @@ async def suggest_type_changes(
             await db.scalars(
                 select(KnowledgeType)
                 .where(KnowledgeType.user_id == user.id)
-                .order_by(KnowledgeType.path)
+                .order_by(KnowledgeType.name)
             )
         ).all()
     )
@@ -585,9 +448,8 @@ async def suggest_type_changes(
     catalog = [
         {
             "id": kind.id,
-            "path": kind.path,
+            "name": kind.name,
             "description": kind.description,
-            "depth": kind.depth,
         }
         for kind in kinds
     ]
@@ -765,9 +627,18 @@ async def dashboard(
         .select_from(KnowledgeQueryLink)
         .where(KnowledgeQueryLink.user_id == user.id)
     )
+    pending_agent_actions = await db.scalar(
+        select(func.count())
+        .select_from(AgentAction)
+        .where(
+            AgentAction.user_id == user.id,
+            AgentAction.status == "pending_confirmation",
+        )
+    )
     return DashboardOut(
         total_knowledge=int(total_knowledge or 0),
         question_count=int(question_count or 0),
+        pending_agent_actions=int(pending_agent_actions or 0),
         pending_review=len(pending_batches),
         active_jobs=len(active_batches),
         recent_knowledge=await _knowledge_outputs(db, recent_items),
@@ -891,11 +762,11 @@ async def approve_job(
         raise HTTPException(status_code=409, detail="没有可审核的知识草稿")
 
     for item in drafts:
-        if item.type_id is None and item.suggested_type_path:
-            kind = await ensure_type_path(
+        if item.type_id is None and item.suggested_type_name:
+            kind = await ensure_type(
                 db,
                 user.id,
-                item.suggested_type_path,
+                item.suggested_type_name,
                 description=item.type_reason,
                 created_by_ai=True,
             )
@@ -931,22 +802,8 @@ async def list_knowledge(
         KnowledgeItem.deleted_at.is_(None),
     ]
     if type_id is not None:
-        selected_type = await _type_for_user(db, type_id, user.id)
-        if selected_type:
-            subtree_ids = list(
-                (
-                    await db.scalars(
-                        select(KnowledgeType.id).where(
-                            KnowledgeType.user_id == user.id,
-                            or_(
-                                KnowledgeType.id == type_id,
-                                KnowledgeType.path.like(f"{selected_type.path}/%"),
-                            ),
-                        )
-                    )
-                ).all()
-            )
-            conditions.append(KnowledgeItem.type_id.in_(subtree_ids))
+        await _type_for_user(db, type_id, user.id)
+        conditions.append(KnowledgeItem.type_id == type_id)
     if date_from is not None:
         conditions.append(KnowledgeItem.created_at >= datetime.combine(date_from, time.min))
     if date_to is not None:
@@ -1065,7 +922,7 @@ async def update_knowledge(
         if value is not None or field in {"type_id", "title", "summary"}:
             setattr(item, field, value)
     if item.type_id is not None:
-        item.suggested_type_path = None
+        item.suggested_type_name = None
         item.type_confidence = None
         item.type_reason = None
     await _replace_tags(db, item.id, user.id, tags)

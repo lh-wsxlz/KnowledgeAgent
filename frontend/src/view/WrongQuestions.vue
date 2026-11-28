@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 
 import {
@@ -82,7 +82,7 @@ onMounted(load)
         <h1>错题本</h1>
         <p>整理答错的题目，补充自己的笔记、标签和难度。</p>
       </div>
-      <RouterLink class="button button-quiet" :to="{ name: 'assistant' }">
+      <RouterLink class="button button-quiet" :to="{ name: 'home', query: { mode: 'quiz' } }">
         返回 AI 助手
       </RouterLink>
     </header>
@@ -172,7 +172,7 @@ onMounted(load)
   gap: 12px;
   padding: 22px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 8px;
   background: var(--surface);
   box-shadow: var(--shadow-soft);
 }
@@ -194,7 +194,7 @@ onMounted(load)
   display: grid;
   gap: 8px;
   padding: 12px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: #eef4f1;
   color: #355a4d;
   font-size: 12px;
@@ -222,7 +222,7 @@ onMounted(load)
   min-height: 340px;
   place-items: center;
   border: 1px dashed var(--line);
-  border-radius: 20px;
+  border-radius: 8px;
   color: var(--muted);
 }
 

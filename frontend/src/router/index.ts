@@ -49,9 +49,7 @@ const router = createRouter({
     },
     {
       path: '/assistant',
-      name: 'assistant',
-      component: () => import('@/view/Assistant.vue'),
-      meta: { requiresAuth: true },
+      redirect: (to) => ({ name: 'home', query: to.query }),
     },
     {
       path: '/wrong-questions',

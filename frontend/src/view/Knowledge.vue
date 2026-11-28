@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -63,6 +63,7 @@ const draftTags = ref<Record<number, string>>({})
 const revisionInstruction = ref('')
 
 const detail = ref<KnowledgeItem | null>(null)
+const savingDetail = ref(false)
 const related = ref<KnowledgeItem[]>([])
 const detailEdit = reactive({
   title: '',
@@ -79,8 +80,6 @@ const latestJobMessage = computed(
   () => jobEvents.value.at(-1)?.message || activeJob.value?.stage || '等待处理',
 )
 const visibleJobEvents = computed(() => jobEvents.value.slice(-8))
-const typeOptions = computed(() => types.value.map((item) => item.path))
-
 function errorText(error: unknown, fallback: string) {
   return error instanceof ApiError ? error.message : fallback
 }
@@ -130,19 +129,12 @@ async function applyFilters() {
   await loadItems()
 }
 
-async function createTypePath(promptText = '输入类型路径，例如 MySQL/索引') {
+async function createTypePath(promptText = '输入类型名称，例如 MySQL') {
   const input = window.prompt(promptText)
   if (!input?.trim()) return null
-  const path = input
-    .split('/')
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .slice(0, 3)
-  if (!path.length) return null
   try {
     const created = await createKnowledgeType({
-      name: path[path.length - 1] || '未命名',
-      path,
+      name: input.trim(),
     })
     await loadMeta()
     return created
@@ -153,12 +145,12 @@ async function createTypePath(promptText = '输入类型路径，例如 MySQL/�
 }
 
 async function mergeType() {
-  const source = window.prompt('输入要合并的源类型完整路径')
+  const source = window.prompt('输入要合并的源类型名称')
   if (!source) return
-  const target = window.prompt('输入目标类型完整路径')
+  const target = window.prompt('输入目标类型名称')
   if (!target) return
-  const sourceType = types.value.find((item) => item.path === source.trim())
-  const targetType = types.value.find((item) => item.path === target.trim())
+  const sourceType = types.value.find((item) => item.name === source.trim())
+  const targetType = types.value.find((item) => item.name === target.trim())
   if (!sourceType || !targetType) {
     errorMessage.value = '源类型或目标类型不存在'
     return
@@ -291,7 +283,7 @@ async function saveDraft(draft: KnowledgeItem) {
 }
 
 async function createTypeForDraft(draft: KnowledgeItem) {
-  const created = await createTypePath('输入新类型路径，例如 MySQL/索引')
+  const created = await createTypePath('输入新类型名称，例如 MySQL')
   if (created) draft.type_id = created.id
 }
 
@@ -342,6 +334,7 @@ async function openDetail(item: KnowledgeItem) {
 
 async function saveDetail() {
   if (!detail.value) return
+  savingDetail.value = true
   try {
     detail.value = await updateKnowledge(detail.value.id, {
       title: detailEdit.title || null,
@@ -356,6 +349,8 @@ async function saveDetail() {
     await loadItems()
   } catch (error) {
     errorMessage.value = errorText(error, '知识修改失败')
+  } finally {
+    savingDetail.value = false
   }
 }
 
@@ -406,6 +401,17 @@ async function handleRouteJob() {
   if (jobId > 0) await openReview(jobId)
 }
 
+async function handleRouteDetail() {
+  const raw = route.query.detailId
+  const detailId = typeof raw === 'string' ? Number(raw) : 0
+  if (detailId <= 0 || !Number.isFinite(detailId)) return
+  try {
+    await openDetail(await getKnowledge(detailId))
+  } catch (error) {
+    errorMessage.value = errorText(error, '知识详情加载失败')
+  }
+}
+
 function goPage(nextOffset: number) {
   offset.value = nextOffset
   void loadItems()
@@ -417,6 +423,8 @@ onMounted(async () => {
     const raw = route.query.reviewJob
     if (typeof raw === 'string' && Number(raw) > 0) {
       await handleRouteJob()
+    } else if (route.query.detailId) {
+      await handleRouteDetail()
     } else {
       await recoverActiveJob()
     }
@@ -428,6 +436,11 @@ onMounted(async () => {
 watch(
   () => route.query.reviewJob,
   () => void handleRouteJob(),
+)
+
+watch(
+  () => route.query.detailId,
+  () => void handleRouteDetail(),
 )
 
 onBeforeUnmount(closeJobSource)
@@ -544,7 +557,7 @@ onBeforeUnmount(closeJobSource)
           <select v-model="filters.type_id" class="control">
             <option :value="null">全部类型</option>
             <option v-for="type in types" :key="type.id" :value="type.id">
-              {{ type.path }}
+              {{ type.name }}
             </option>
           </select>
           <input v-model="filters.date_from" class="control" type="date" />
@@ -564,7 +577,7 @@ onBeforeUnmount(closeJobSource)
             type="button"
             @click="openDetail(item)"
           >
-            <span class="card-meta">{{ item.type_path || '类型待确认' }}</span>
+            <span class="card-meta">{{ item.type_name || '类型待确认' }}</span>
             <strong>{{ knowledgeLabel(item) }}</strong>
             <p>{{ item.content }}</p>
             <span class="entry-meta">
@@ -628,10 +641,10 @@ onBeforeUnmount(closeJobSource)
             </label>
             <textarea v-model="draft.content" class="control textarea" rows="7"></textarea>
             <div
-              v-if="!draft.type_id && draft.suggested_type_path?.length"
+              v-if="!draft.type_id && draft.suggested_type_name"
               class="type-suggestion"
             >
-              建议类型：{{ draft.suggested_type_path.join('/') }}
+              建议类型：{{ draft.suggested_type_name }}
               <span v-if="draft.type_confidence !== null">
                 置信度 {{ Math.round((draft.type_confidence || 0) * 100) }}%
               </span>
@@ -641,7 +654,7 @@ onBeforeUnmount(closeJobSource)
               <select v-model="draft.type_id" class="control">
                 <option :value="null">类型待确认</option>
                 <option v-for="type in types" :key="type.id" :value="type.id">
-                  {{ type.path }}
+                  {{ type.name }}
                 </option>
               </select>
               <button class="button button-quiet button-small" @click="createTypeForDraft(draft)">
@@ -669,10 +682,21 @@ onBeforeUnmount(closeJobSource)
       <section class="modal detail-modal">
         <div class="modal-heading">
           <div>
-            <p class="eyebrow">Knowledge detail</p>
+            <p class="eyebrow">Knowledge editor</p>
             <h2>{{ knowledgeLabel(detail) }}</h2>
           </div>
-          <button class="text-button" @click="detail = null">关闭</button>
+          <div class="detail-heading-actions">
+            <button class="button button-quiet button-small" @click="detail = null">
+              返回
+            </button>
+            <button
+              class="button button-primary button-small"
+              :disabled="savingDetail"
+              @click="saveDetail"
+            >
+              {{ savingDetail ? '保存中…' : '保存修改' }}
+            </button>
+          </div>
         </div>
         <label class="field">
           <span class="field-label">标题</span>
@@ -700,7 +724,7 @@ onBeforeUnmount(closeJobSource)
           <select v-model="detailEdit.type_id" class="control">
             <option :value="null">类型待确认</option>
             <option v-for="type in types" :key="type.id" :value="type.id">
-              {{ type.path }}
+              {{ type.name }}
             </option>
           </select>
           <button class="button button-quiet button-small" @click="createTypePath()">
@@ -718,9 +742,8 @@ onBeforeUnmount(closeJobSource)
             {{ knowledgeLabel(entry) }}
           </button>
         </div>
-        <div class="modal-actions">
-          <button class="button button-quiet" @click="removeDetail">删除</button>
-          <button class="button button-primary" @click="saveDetail">保存修改</button>
+        <div class="detail-danger-actions">
+          <button class="text-button text-danger" @click="removeDetail">删除这条知识</button>
         </div>
       </section>
     </div>
@@ -780,7 +803,7 @@ onBeforeUnmount(closeJobSource)
 .panel {
   padding: 22px;
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: 8px;
   background: var(--surface);
   box-shadow: var(--shadow-soft);
 }
@@ -801,14 +824,14 @@ onBeforeUnmount(closeJobSource)
   gap: 4px;
   margin-bottom: 16px;
   padding: 4px;
-  border-radius: 11px;
+  border-radius: 4px;
   background: #f0efe9;
 }
 
 .segmented button {
   padding: 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   background: transparent;
   color: var(--muted);
   font-size: 11px;
@@ -832,7 +855,7 @@ onBeforeUnmount(closeJobSource)
   gap: 7px;
   padding: 20px;
   border: 1px dashed #b6c3bd;
-  border-radius: 14px;
+  border-radius: 6px;
   background: #fbfcf8;
   text-align: center;
   cursor: pointer;
@@ -887,7 +910,7 @@ onBeforeUnmount(closeJobSource)
   grid-template-columns: 52px 1fr;
   gap: 7px;
   padding: 7px 8px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: #f7f8f4;
   color: var(--muted);
   font-size: 10px;
@@ -923,7 +946,7 @@ onBeforeUnmount(closeJobSource)
   gap: 9px;
   padding: 20px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
   text-align: left;
@@ -971,7 +994,7 @@ onBeforeUnmount(closeJobSource)
   min-height: 300px;
   place-items: center;
   border: 1px dashed var(--line);
-  border-radius: 20px;
+  border-radius: 8px;
   color: var(--muted);
 }
 
@@ -994,7 +1017,7 @@ onBeforeUnmount(closeJobSource)
   gap: 16px;
   overflow-y: auto;
   padding: 26px;
-  border-radius: 22px;
+  border-radius: 8px;
   background: var(--surface);
   box-shadow: 0 30px 90px rgb(14 31 24 / 25%);
 }
@@ -1007,6 +1030,26 @@ onBeforeUnmount(closeJobSource)
 .modal-heading h2 {
   margin: 4px 0 6px;
   font-size: 28px;
+}
+
+.detail-modal .modal-heading {
+  position: sticky;
+  top: -26px;
+  z-index: 2;
+  padding: 14px 0 12px;
+  background: var(--surface);
+}
+
+.detail-heading-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.detail-danger-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
 }
 
 .revision-row {
@@ -1027,7 +1070,7 @@ onBeforeUnmount(closeJobSource)
   gap: 10px;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 15px;
+  border-radius: 6px;
   background: #fff;
 }
 
@@ -1039,7 +1082,7 @@ onBeforeUnmount(closeJobSource)
 .notes {
   margin: 0;
   padding: 10px 12px 10px 28px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: #f8f4e9;
   color: #74613b;
   font-size: 12px;
@@ -1050,7 +1093,7 @@ onBeforeUnmount(closeJobSource)
   display: grid;
   gap: 3px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: #edf4ff;
   color: #405b88;
   font-size: 12px;
@@ -1085,7 +1128,7 @@ onBeforeUnmount(closeJobSource)
   justify-content: space-between;
   gap: 12px;
   padding: 9px 11px;
-  border-radius: 9px;
+  border-radius: 4px;
   background: #f2f5f3;
   color: #43534d;
   font-size: 12px;
@@ -1094,7 +1137,7 @@ onBeforeUnmount(closeJobSource)
 .related-item {
   padding: 9px 11px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 4px;
   background: #fff;
   color: var(--accent-strong);
   text-align: left;

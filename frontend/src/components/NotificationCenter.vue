@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -59,7 +59,7 @@ async function openNotification(notification: Notification) {
   } else if (notification.kind.startsWith('knowledge_')) {
     await router.push({ name: 'knowledge' })
   } else if (notification.kind.startsWith('quiz')) {
-    await router.push({ name: 'assistant' })
+    await router.push({ name: 'home', query: { mode: 'quiz' } })
   }
 }
 
@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
   min-height: 34px;
   padding: 0 11px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 4px;
   background: #fffdf8;
   color: var(--ink);
   font-size: 12px;
@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 6px;
   background: #fffdf8;
   box-shadow: 0 22px 60px rgb(31 46 41 / 16%);
 }
@@ -180,7 +180,7 @@ onBeforeUnmount(() => {
   gap: 4px;
   padding: 11px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 4px;
   background: transparent;
   color: var(--ink);
   text-align: left;
@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
   gap: 5px;
   padding: 15px 16px;
   border: 1px solid #b9d5c9;
-  border-radius: 15px;
+  border-radius: 6px;
   background: #f6fcf8;
   color: var(--ink);
   text-align: left;

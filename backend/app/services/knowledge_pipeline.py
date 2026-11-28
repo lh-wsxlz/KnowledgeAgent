@@ -27,11 +27,9 @@ from app.services.events import publish
 from app.services.files import extract_text
 from app.services.job_state import KnowledgeJobState
 from app.services.taxonomy import (
-    MAX_TYPE_DEPTH,
-    ensure_type_path,
+    ensure_type,
     get_owned_type,
-    list_child_types,
-    list_root_types,
+    list_types,
     normalize_text,
     normalize_type_name,
     type_option,
@@ -209,87 +207,39 @@ def _usage_text(usage: dict[str, int]) -> str:
 
 async def _resolve_type_action(
     user_id: int,
-    title: str | None,
-    content: str,
     action: object,
-    *,
-    usage: dict[str, int] | None = None,
 ) -> dict:
-    current_action = action if isinstance(action, dict) else {}
-    confidence = float(current_action.get("confidence") or 0.0)
-    reason = str(current_action.get("reason") or "")[:500]
-    for _ in range(3):
-        action_name = str(current_action.get("action") or "")
-        confidence = float(current_action.get("confidence") or confidence or 0.0)
-        reason = str(current_action.get("reason") or reason or "")[:500]
-        if action_name == "assign":
-            try:
-                type_id = int(current_action.get("type_id"))
-            except (TypeError, ValueError):
-                return {}
-            async with async_session() as db:
-                kind = await get_owned_type(db, user_id, type_id)
-                if not kind:
-                    return {}
-                return {
-                    "type_id": kind.id,
-                    "type_path": kind.path,
-                    "suggested_path": None,
-                    "confidence": confidence,
-                    "reason": reason,
-                }
-
-        if action_name == "create":
-            raw_path = current_action.get("path")
-            if not isinstance(raw_path, list):
-                return {}
-            path = [
-                normalize_type_name(str(segment))
-                for segment in raw_path[:MAX_TYPE_DEPTH]
-                if normalize_type_name(str(segment))
-            ]
-            if not path:
-                return {}
-            return {
-                "type_id": None,
-                "type_path": None,
-                "suggested_path": path,
-                "confidence": confidence,
-                "reason": reason,
-            }
-
-        if action_name != "inspect":
-            return {}
+    decision = action if isinstance(action, dict) else {}
+    action_name = str(decision.get("action") or "")
+    confidence = float(decision.get("confidence") or 0.0)
+    reason = str(decision.get("reason") or "")[:500]
+    if action_name == "assign":
         try:
-            type_id = int(current_action.get("type_id"))
+            type_id = int(decision.get("type_id"))
         except (TypeError, ValueError):
             return {}
         async with async_session() as db:
-            parent = await get_owned_type(db, user_id, type_id)
-            if not parent:
-                return {}
-            children = await list_child_types(db, user_id, parent.id)
-            child_options = [type_option(child) for child in children]
-            parent_option = type_option(parent)
-
-        decision = await chat_json(
-            system=(
-                "TYPE_CLASSIFIER_V1。你在为知识选择最具体的类型。只返回 JSON："
-                '{"action":"assign|inspect|create","type_id":null或整数,'
-                '"path":["一级类型","子类型"],"description":"可选说明",'
-                '"confidence":0到1,"reason":"分类依据"}。'
-                "已有子类型中能匹配就 assign；还需要继续查看更深层就 inspect；"
-                "确实没有合适类型才 create，且最多三层。不能创建重复路径。"
-            ),
-            user=(
-                f"当前父类型：{json.dumps(parent_option, ensure_ascii=False)}\n"
-                f"子类型：{json.dumps(child_options, ensure_ascii=False)}\n"
-                f"标题：{title or '无'}\n"
-                f"知识内容：\n{content[:3000]}"
-            ),
-            usage=usage,
-        )
-        current_action = decision
+            kind = await get_owned_type(db, user_id, type_id)
+        if not kind:
+            return {}
+        return {
+            "type_id": kind.id,
+            "type_name": kind.name,
+            "suggested_name": None,
+            "confidence": confidence,
+            "reason": reason,
+        }
+    if action_name == "create":
+        name = normalize_type_name(str(decision.get("name") or ""))
+        if not name:
+            return {}
+        return {
+            "type_id": None,
+            "type_name": None,
+            "suggested_name": name,
+            "confidence": confidence,
+            "reason": reason,
+        }
     return {}
 
 
@@ -300,7 +250,7 @@ async def _review_chunk(
     title_hint: str,
     tags_hint: list[str],
     instruction: str,
-    root_types: list[dict],
+    all_types: list[dict],
     taxonomy_snapshot: str,
     job_id: int,
     semaphore: asyncio.Semaphore,
@@ -352,17 +302,17 @@ async def _review_chunk(
                     '"format":"qa|note|article|dialogue|code|mixed",'
                     '"summary":"可选短摘要","issues":[{"kind":"错误/建议",'
                     '"message":"说明"}],"type_action":{"action":'
-                    '"assign|inspect|create","type_id":null或整数,'
-                    '"path":["一级类型","子类型"],"description":"可选说明"}}。'
-                    "type_action 只能基于给定的一级类型：能直接确定就用 assign；"
-                    "需要查看子类就用 inspect；确实不存在才 create。"
+                    '"assign|create","type_id":null或整数,"name":"新类型名",'
+                    '"description":"可选说明"}}。'
+                    "type_action 基于给定的扁平类型：能匹配就 assign；"
+                    "确实不存在才 create 一个简短的新类型名。"
                     "issues 最多 5 条，每条不超过 50 字；不要编造事实。"
                 ),
                 user=(
                     f"用户提供的标题：{title_hint or '未提供'}\n"
                     f"用户提供的标签：{json.dumps(tags_hint, ensure_ascii=False)}\n"
                     f"用户的整理要求：{instruction}\n"
-                    f"当前一级类型：{json.dumps(root_types, ensure_ascii=False)}\n"
+                    f"当前类型：{json.dumps(all_types, ensure_ascii=False)}\n"
                     f"待审核文本：\n{chunk}"
                 ),
                 usage=usage,
@@ -421,19 +371,18 @@ async def review_node(state: IngestState) -> IngestState:
         title_hint = job.title_hint or ""
         tags_hint = job.input_tags or []
         instruction = job.instruction or "按通俗、准确、结构清晰的方式整理"
-        roots = await list_root_types(db, state["user_id"])
-        root_types = [type_option(kind) for kind in roots]
         all_types = list(
             (
                 await db.scalars(
                     select(KnowledgeType)
                     .where(KnowledgeType.user_id == state["user_id"])
-                    .order_by(KnowledgeType.path)
+                    .order_by(KnowledgeType.name)
                 )
             ).all()
         )
+        type_options = [type_option(kind) for kind in all_types]
         taxonomy_snapshot = hashlib.sha256(
-            "\n".join(f"{kind.id}:{kind.path}" for kind in all_types).encode("utf-8")
+            "\n".join(f"{kind.id}:{kind.name}" for kind in all_types).encode("utf-8")
         ).hexdigest()
 
     total = len(state["chunks"])
@@ -456,7 +405,7 @@ async def review_node(state: IngestState) -> IngestState:
                 title_hint,
                 tags_hint,
                 instruction,
-                root_types,
+                type_options,
                 taxonomy_snapshot,
                 state["job_id"],
                 semaphore,
@@ -479,35 +428,13 @@ async def review_node(state: IngestState) -> IngestState:
                 if isinstance(result.get("issues"), list)
                 else []
             )
-            type_started_at = time.perf_counter()
-            type_usage = empty_usage()
             type_resolution = await _resolve_type_action(
                 state["user_id"],
-                title,
-                content,
                 result.get("type_action"),
-                usage=type_usage,
             )
-            type_elapsed = time.perf_counter() - type_started_at
-            if type_usage.get("calls"):
-                await publish(
-                    state["job_id"],
-                    "ai_call",
-                    {
-                        "index": index + 1,
-                        "total": total,
-                        "stage": "type_classification",
-                        "usage": type_usage,
-                        "elapsed_seconds": round(type_elapsed, 2),
-                        "message": (
-                            f"第 {index + 1}/{total} 段类型判断完成："
-                            f"{_usage_text(type_usage)}，耗时 {type_elapsed:.1f} 秒"
-                        ),
-                    },
-                )
             type_id = type_resolution.get("type_id")
-            type_path = type_resolution.get("type_path")
-            suggested_path = type_resolution.get("suggested_path")
+            type_name = type_resolution.get("type_name")
+            suggested_name = type_resolution.get("suggested_name")
             content_format = str(result.get("format") or "mixed")[:20]
             summary = str(result.get("summary") or "").strip() or None
 
@@ -520,7 +447,7 @@ async def review_node(state: IngestState) -> IngestState:
                     content=content,
                     content_format=content_format,
                     summary=summary,
-                    suggested_type_path=suggested_path,
+                    suggested_type_name=suggested_name,
                     type_confidence=type_resolution.get("confidence"),
                     type_reason=type_resolution.get("reason"),
                     status="pending_review",
@@ -555,17 +482,11 @@ async def review_node(state: IngestState) -> IngestState:
                     f"耗时 {elapsed:.1f} 秒"
                 )
             )
-            type_timing = (
-                f"类型判断 {_usage_text(type_usage)}，"
-                f"耗时 {type_elapsed:.1f} 秒"
-                if type_usage.get("calls")
-                else "类型判断未调用模型"
-            )
             result_message = (
                 f"第 {index + 1}/{total} 段整理完成："
                 f"{title or f'片段 {index + 1}'}"
-                f"（{type_path or ('/'.join(suggested_path) if suggested_path else '类型待确认')}，"
-                f"{timing}；{type_timing}；{len(issues)} 条审核提示）"
+                f"（{type_name or suggested_name or '类型待确认'}，"
+                f"{timing}；{len(issues)} 条审核提示）"
             )
             await _update_job(
                 state["job_id"],
@@ -581,14 +502,12 @@ async def review_node(state: IngestState) -> IngestState:
                     "total": total,
                     "title": title,
                     "tags": tags,
-                    "type_path": type_path,
-                    "suggested_type_path": suggested_path,
+                    "type_name": type_name,
+                    "suggested_type_name": suggested_name,
                     "issues": len(issues),
                     "cached": cached,
                     "elapsed_seconds": round(elapsed, 2),
                     "usage": usage,
-                    "type_usage": type_usage,
-                    "type_elapsed_seconds": round(type_elapsed, 2),
                     "message": result_message,
                 },
             )
@@ -698,8 +617,8 @@ async def run_revision_job(
             if knowledge_ids:
                 statement = statement.where(KnowledgeItem.id.in_(knowledge_ids))
             items = list((await db.scalars(statement)).all())
-            roots = await list_root_types(db, user_id)
-            root_types = [type_option(kind) for kind in roots]
+            all_types = await list_types(db, user_id)
+            type_options = [type_option(kind) for kind in all_types]
 
         for index, item in enumerate(items):
             async with async_session() as db:
@@ -727,15 +646,15 @@ async def run_revision_job(
                     '{"title":"可选标题","tags":["标签"],'
                     '"content":"内容","format":"qa|note|article|dialogue|code|mixed",'
                     '"summary":"可选摘要","issues":[{"kind":"建议","message":"说明"}],'
-                    '"type_action":{"action":"assign|inspect|create","type_id":null或整数,'
-                    '"path":["一级类型","子类型"],"description":"可选说明",'
+                    '"type_action":{"action":"assign|create","type_id":null或整数,'
+                    '"name":"新类型名","description":"可选说明",'
                     '"confidence":0到1,"reason":"分类依据"}}'
                 ),
                 user=(
                     f"修改要求：{instruction}\n"
                     f"原标题：{item.title or '无'}\n"
                     f"原标签：{json.dumps(tags, ensure_ascii=False)}\n"
-                    f"当前一级类型：{json.dumps(root_types, ensure_ascii=False)}\n"
+                    f"当前类型：{json.dumps(type_options, ensure_ascii=False)}\n"
                     f"原内容：{item.content}"
                 ),
             )
@@ -743,8 +662,6 @@ async def run_revision_job(
             new_tags = _unique_strings([*_unique_strings(result.get("tags")), *tags])
             type_resolution = await _resolve_type_action(
                 user_id,
-                new_title,
-                str(result.get("content") or item.content),
                 result.get("type_action"),
             )
             async with async_session() as db:
@@ -760,7 +677,7 @@ async def run_revision_job(
                 issues = result.get("issues")
                 current.ai_notes = issues if isinstance(issues, list) else current.ai_notes
                 current.type_id = type_resolution.get("type_id")
-                current.suggested_type_path = type_resolution.get("suggested_path")
+                current.suggested_type_name = type_resolution.get("suggested_name")
                 current.type_confidence = type_resolution.get("confidence")
                 current.type_reason = type_resolution.get("reason")
                 await db.execute(

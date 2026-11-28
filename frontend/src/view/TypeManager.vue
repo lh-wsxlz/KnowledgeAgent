@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 
 import {
@@ -8,7 +8,6 @@ import {
   getKnowledgeTypeDeleteImpact,
   listKnowledgeTypes,
   mergeKnowledgeTypes,
-  moveKnowledgeType,
   suggestKnowledgeTypeChanges,
   updateKnowledgeType,
   type KnowledgeType,
@@ -41,19 +40,10 @@ async function load() {
 }
 
 async function addType() {
-  const path = window.prompt('输入类型完整路径，例如 MySQL/索引')
-  if (!path?.trim()) return
-  const segments = path
-    .split('/')
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .slice(0, 3)
-  if (!segments.length) return
+  const name = window.prompt('输入类型名称，例如 MySQL')
+  if (!name?.trim()) return
   try {
-    await createKnowledgeType({
-      name: segments[segments.length - 1] || '未命名',
-      path: segments,
-    })
+    await createKnowledgeType({ name: name.trim() })
     await load()
   } catch (error) {
     errorMessage.value = errorText(error, '创建类型失败')
@@ -71,33 +61,15 @@ async function renameType(type: KnowledgeType) {
   }
 }
 
-async function moveType(type: KnowledgeType) {
-  const target = window.prompt('输入新的父类型完整路径，留空表示一级类型', '')
-  if (target === null) return
-  const parent = target.trim()
-    ? types.value.find((item) => item.path === target.trim())
-    : null
-  if (target.trim() && !parent) {
-    errorMessage.value = '父类型路径不存在'
-    return
-  }
-  try {
-    await moveKnowledgeType(type.id, parent?.id ?? null)
-    await load()
-  } catch (error) {
-    errorMessage.value = errorText(error, '移动类型失败')
-  }
-}
-
 async function mergeType(type: KnowledgeType) {
-  const target = window.prompt('输入要合并到的目标类型完整路径')
+  const target = window.prompt('输入要合并到的目标类型名称')
   if (!target?.trim()) return
-  const destination = types.value.find((item) => item.path === target.trim())
+  const destination = types.value.find((item) => item.name === target.trim())
   if (!destination) {
     errorMessage.value = '目标类型不存在'
     return
   }
-  if (!window.confirm(`把 ${type.path} 合并到 ${destination.path}？`)) return
+  if (!window.confirm(`把 ${type.name} 合并到 ${destination.name}？`)) return
   try {
     await mergeKnowledgeTypes(type.id, destination.id)
     await load()
@@ -145,7 +117,7 @@ async function askAi() {
 }
 
 function typePath(id: number | null) {
-  return types.value.find((item) => item.id === id)?.path || '?'
+  return types.value.find((item) => item.id === id)?.name || '?'
 }
 
 async function applySuggestion(suggestion: KnowledgeTypeSuggestion) {
@@ -179,7 +151,7 @@ onMounted(load)
       <div>
         <p class="eyebrow">Taxonomy</p>
         <h1>类型管理</h1>
-        <p>用户负责重命名、移动、合并和删除；AI 只提出建议。</p>
+        <p>类型保持单级并列；重复或命名不清时由 AI 提出建议。</p>
       </div>
       <div class="actions">
         <button class="button button-quiet" :disabled="suggesting" @click="askAi">
@@ -216,16 +188,13 @@ onMounted(load)
         <article
           v-for="type in types"
           :key="type.id"
-          :style="{ paddingLeft: `${18 + type.depth * 26}px` }"
         >
           <div>
             <strong>{{ type.name }}</strong>
-            <span>{{ type.path }}</span>
             <small v-if="type.created_by_ai">AI 创建</small>
           </div>
           <div class="row-actions">
             <button class="text-button" @click="renameType(type)">重命名</button>
-            <button class="text-button" @click="moveType(type)">移动</button>
             <button class="text-button" @click="mergeType(type)">合并</button>
             <button class="text-button text-danger" @click="removeType(type)">删除</button>
           </div>
@@ -236,10 +205,9 @@ onMounted(load)
     <div v-if="deleteTarget && deleteImpact" class="modal-backdrop">
       <section class="delete-modal">
         <p class="eyebrow">Delete type</p>
-        <h2>删除 {{ deleteImpact.path }}</h2>
+        <h2>删除 {{ deleteImpact.name }}</h2>
         <p>
-          关联知识 {{ deleteImpact.knowledge_count }} 条，子类型
-          {{ deleteImpact.child_count }} 个。知识不会删除，子类型会提升到父级。
+          关联知识 {{ deleteImpact.knowledge_count }} 条。知识不会删除，可以设为未分类或移动到其他类型。
         </p>
         <ul v-if="deleteImpact.sample_titles.length">
           <li v-for="title in deleteImpact.sample_titles" :key="title">{{ title }}</li>
@@ -253,7 +221,7 @@ onMounted(load)
               :key="type.id"
               :value="type.id"
             >
-              移动到 {{ type.path }}
+              移动到 {{ type.name }}
             </option>
           </select>
         </label>
@@ -310,7 +278,7 @@ onMounted(load)
 .panel {
   padding: 20px;
   border: 1px solid var(--line);
-  border-radius: 19px;
+  border-radius: 8px;
   background: var(--surface);
   box-shadow: var(--shadow-soft);
 }
@@ -335,7 +303,7 @@ onMounted(load)
   grid-template-columns: 1fr auto;
   gap: 5px 12px;
   padding: 12px;
-  border-radius: 10px;
+  border-radius: 4px;
   background: #f7f5ed;
 }
 
@@ -401,7 +369,7 @@ onMounted(load)
   width: min(520px, 100%);
   gap: 14px;
   padding: 26px;
-  border-radius: 20px;
+  border-radius: 8px;
   background: var(--surface);
   box-shadow: 0 30px 90px rgb(14 31 24 / 25%);
 }

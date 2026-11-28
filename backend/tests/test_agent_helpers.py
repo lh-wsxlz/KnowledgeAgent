@@ -22,6 +22,7 @@ class AgentMessageTests(unittest.TestCase):
         )
         action = SimpleNamespace(
             id=7,
+            session_id=3,
             action_type="delete_type",
             payload={"type_id": 3},
             summary="删除类型",

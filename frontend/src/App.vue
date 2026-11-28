@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -67,7 +67,6 @@ async function handleLogout() {
           待审核
           <span v-if="reviewCount" class="nav-badge">{{ reviewCount }}</span>
         </RouterLink>
-        <RouterLink :to="{ name: 'assistant' }">AI 助手</RouterLink>
         <RouterLink :to="{ name: 'wrong-questions' }">错题本</RouterLink>
         <RouterLink v-if="auth.user.is_admin" :to="{ name: 'users' }">
           用户管理
@@ -129,7 +128,7 @@ async function handleLogout() {
   width: 36px;
   height: 36px;
   place-items: center;
-  border-radius: 11px;
+  border-radius: 4px;
   background: var(--ink);
   color: #fffdf8;
   font-size: 12px;
@@ -144,7 +143,7 @@ async function handleLogout() {
 
 .app-nav a {
   padding: 9px 14px;
-  border-radius: 999px;
+  border-radius: 4px;
   color: var(--muted);
   font-size: 14px;
   font-weight: 650;

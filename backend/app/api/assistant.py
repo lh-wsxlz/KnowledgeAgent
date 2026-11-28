@@ -4,8 +4,11 @@ import math
 import random
 import re
 from collections.abc import AsyncIterator
+from typing import Any, TypedDict
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
+from langgraph.graph import END, START, StateGraph
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +38,7 @@ from app.schemas.assistant import (
     ChatSessionCreate,
     ChatSessionDetailOut,
     ChatSessionOut,
+    ChatSessionUpdate,
     ExplanationOut,
     QuizAnswerInput,
     QuizAnswerOut,
@@ -54,7 +58,7 @@ async def _owned_session(
     user_id: int,
 ) -> ChatSession:
     session = await db.get(ChatSession, session_id)
-    if not session or session.user_id != user_id:
+    if not session or session.user_id != user_id or session.deleted_at is not None:
         raise HTTPException(status_code=404, detail="会话不存在")
     return session
 
@@ -148,6 +152,7 @@ async def _record_query_links(
 def _agent_action_out(action: AgentAction) -> dict:
     return {
         "id": action.id,
+        "session_id": action.session_id,
         "action_type": action.action_type,
         "payload": action.payload,
         "summary": action.summary,
@@ -179,23 +184,71 @@ def _message_out(
     )
 
 
-AGENT_TOOL_PROMPT = """
-AGENT_PLANNER_V1。你是个人知识库的唯一操作助手。
-只返回 JSON：{"tool":"工具名","args":{},"reply":"给用户的简短说明"}。
-可用工具：
-- search_knowledge: args.query，查询并回答问题
-- find_similar_knowledge: args.query，仅在用户明确要求相似知识时使用
-- create_knowledge: args.title?, args.content, args.tags?, args.instruction?，启动知识入库
-- list_types: args 无，查看类型树
-- list_pending_reviews: args 无，查看待审核批次
-- start_quiz: args 无，切换到提问模式
-- approve_review: args.job_id，高风险，需要确认
-- delete_knowledge: args.entry_id，高风险，需要确认
-- delete_type: args.type_id, args.knowledge_action(unclassify|move), args.target_type_id?
-- merge_types: args.source_id,args.target_id，高风险
-- rename_type: args.type_id,args.new_name，高风险
+READ_ONLY_TOOLS = {
+    "search_knowledge",
+    "find_similar_knowledge",
+    "list_types",
+    "get_knowledge",
+    "get_dashboard",
+    "list_pending_reviews",
+    "get_ingest_job",
+    "list_wrong_questions",
+    "start_quiz",
+}
 
-普通查询直接选择工具；不要虚构 ID。高风险操作必须选择对应工具，由系统生成确认卡片。
+WRITE_TOOLS = {
+    "create_knowledge",
+    "update_knowledge_draft",
+    "revise_review",
+}
+
+DANGEROUS_TOOLS = {
+    "approve_review",
+    "reject_review",
+    "update_knowledge",
+    "delete_knowledge",
+    "delete_type",
+    "merge_types",
+    "rename_type",
+    "delete_wrong_question",
+}
+
+MAX_AGENT_STEPS = 5
+
+
+AGENT_TOOL_PROMPT = """
+AGENT_PLANNER_V2。你是个人知识库的操作助手。
+只返回 JSON：
+{"tool":"工具名","args":{},"reply":"给用户的简短说明","done":true}
+
+只读工具：
+- search_knowledge: args.query
+- find_similar_knowledge: args.query，仅当用户明确要求相似或关联知识
+- list_types: 查看全部扁平类型
+- get_knowledge: args.entry_id
+- get_dashboard: 查看工作台统计
+- list_pending_reviews: 查看待审核批次
+- get_ingest_job: args.job_id
+- list_wrong_questions: 查看错题
+- start_quiz: 切换到提问模式
+
+写入工具：
+- create_knowledge: args.title?, args.content, args.tags?, args.instruction?
+- update_knowledge_draft: args.entry_id，以及 title/content/summary/type_id/tags 中要修改的字段
+- revise_review: args.job_id, args.instruction, args.knowledge_ids?
+
+高风险工具，系统会先生成确认卡片：
+- approve_review: args.job_id
+- reject_review: args.job_id
+- update_knowledge: args.entry_id，以及要修改的字段
+- delete_knowledge: args.entry_id
+- delete_type: args.type_id, args.knowledge_action(unclassify|move), args.target_type_id?
+- merge_types: args.source_id, args.target_id
+- rename_type: args.type_id, args.new_name
+- delete_wrong_question: args.wrong_id
+
+done=true 表示本轮任务已经完成；只有确实需要继续查看工具结果后再调用工具时才设 done=false。
+不要虚构 ID。调用高风险工具时，由系统生成确认卡片，用户确认前不能执行。
 """
 
 
@@ -206,6 +259,9 @@ async def _execute_agent_tool(
     tool: str,
     args: dict,
 ) -> tuple[str, dict]:
+    if tool not in READ_ONLY_TOOLS | WRITE_TOOLS | DANGEROUS_TOOLS:
+        return "这个操作暂不支持。", {"result_type": "error"}
+
     if tool in {"search_knowledge", "find_similar_knowledge"}:
         query = str(args.get("query") or "").strip()
         if not query:
@@ -273,18 +329,43 @@ async def _execute_agent_tool(
                 await db.scalars(
                     select(KnowledgeType)
                     .where(KnowledgeType.user_id == user.id)
-                    .order_by(KnowledgeType.path)
+                    .order_by(KnowledgeType.name)
                 )
             ).all()
         )
         return (
-            "当前类型：" + "；".join(kind.path for kind in kinds)
+            "当前类型：" + "；".join(kind.name for kind in kinds)
             if kinds
             else "当前还没有类型。",
             {
                 "result_type": "types",
-                "types": [{"id": kind.id, "path": kind.path} for kind in kinds],
+                "types": [{"id": kind.id, "name": kind.name} for kind in kinds],
             },
+        )
+
+    if tool == "get_knowledge":
+        item = await db.get(KnowledgeItem, int(args.get("entry_id") or 0))
+        if not item or item.user_id != user.id or item.deleted_at is not None:
+            return "知识条目不存在。", {"result_type": "error"}
+        from app.api.knowledge import _knowledge_outputs
+
+        knowledge = (await _knowledge_outputs(db, [item]))[0].model_dump(mode="json")
+        return (
+            f"已打开知识：{knowledge.get('title') or f'知识 {item.id}'}",
+            {"result_type": "knowledge_detail", "knowledge": knowledge},
+        )
+
+    if tool == "get_dashboard":
+        from app.api.knowledge import dashboard
+
+        data = (await dashboard(user, db)).model_dump(mode="json")
+        return (
+            (
+                f"知识 {data['total_knowledge']} 条，"
+                f"待审核 {data['pending_review']} 批，"
+                f"AI 任务 {data['active_jobs']} 个。"
+            ),
+            {"result_type": "dashboard", "dashboard": data},
         )
 
     if tool == "list_pending_reviews":
@@ -315,26 +396,107 @@ async def _execute_agent_tool(
             },
         )
 
+    if tool == "get_ingest_job":
+        from app.api.knowledge import get_job_detail
+
+        detail = await get_job_detail(int(args.get("job_id") or 0), user, db)
+        data = detail.model_dump(mode="json")
+        return (
+            f"任务 #{data['job']['id']}：{data['job']['status']}，"
+            f"{data['job']['draft_count']} 个草稿。",
+            {"result_type": "job_detail", "job": data["job"]},
+        )
+
+    if tool == "list_wrong_questions":
+        wrong_items = list(
+            (
+                await db.scalars(
+                    select(WrongQuestion)
+                    .where(
+                        WrongQuestion.user_id == user.id,
+                        WrongQuestion.deleted_at.is_(None),
+                    )
+                    .order_by(WrongQuestion.updated_at.desc())
+                    .limit(20)
+                )
+            ).all()
+        )
+        output = [await _wrong_question_out(db, item) for item in wrong_items]
+        return (
+            f"当前有 {len(output)} 道错题。",
+            {
+                "result_type": "wrong_questions",
+                "wrong_questions": [
+                    item.model_dump(mode="json") for item in output
+                ],
+            },
+        )
+
+    if tool == "update_knowledge_draft":
+        from app.api.knowledge import update_knowledge
+        from app.schemas.knowledge import KnowledgeUpdate
+
+        item = await db.get(KnowledgeItem, int(args.get("entry_id") or 0))
+        if (
+            not item
+            or item.user_id != user.id
+            or item.deleted_at is not None
+            or item.status != "pending_review"
+        ):
+            return "只能直接修改待审核草稿。", {"result_type": "error"}
+        fields = {
+            key: args[key]
+            for key in ("title", "content", "summary", "type_id", "tags", "content_format")
+            if key in args
+        }
+        knowledge = await update_knowledge(
+            item.id,
+            KnowledgeUpdate(**fields),
+            user,
+            db,
+        )
+        return (
+            "知识草稿已更新。",
+            {
+                "result_type": "knowledge_detail",
+                "knowledge": knowledge.model_dump(mode="json"),
+            },
+        )
+
+    if tool == "revise_review":
+        from app.api.knowledge import revise_drafts
+        from app.schemas.knowledge import RevisionRequest
+
+        job = await revise_drafts(
+            int(args.get("job_id") or 0),
+            RevisionRequest(
+                instruction=str(args.get("instruction") or "").strip() or "润色并检查知识草稿",
+                knowledge_ids=args.get("knowledge_ids") or None,
+            ),
+            user,
+            db,
+        )
+        return (
+            f"已启动批次 #{job.id} 的 AI 修订。",
+            {"result_type": "job_started", "job_id": job.id},
+        )
+
     if tool == "start_quiz":
         return (
             "可以开始提问模式。",
             {"result_type": "navigate", "target": "quiz"},
         )
 
-    high_risk = {
-        "approve_review",
-        "delete_knowledge",
-        "delete_type",
-        "merge_types",
-        "rename_type",
-    }
-    if tool in high_risk:
+    if tool in DANGEROUS_TOOLS:
         labels = {
             "approve_review": "批准审核批次",
+            "reject_review": "拒绝审核批次",
+            "update_knowledge": "修改已入库知识",
             "delete_knowledge": "删除知识",
             "delete_type": "删除类型",
             "merge_types": "合并类型",
             "rename_type": "重命名类型",
+            "delete_wrong_question": "删除错题",
         }
         action = AgentAction(
             user_id=user.id,
@@ -354,6 +516,112 @@ async def _execute_agent_tool(
         )
 
     return "这个操作暂不支持。", {"result_type": "error"}
+
+
+class AgentLoopState(TypedDict, total=False):
+    content: str
+    observations: list[dict]
+    steps: int
+    tool: str
+    args: dict
+    reply: str
+    done: bool
+    last_reply: str
+    last_extra: dict
+    db: Any
+    user: Any
+    session: Any
+
+
+async def _agent_plan_node(state: AgentLoopState) -> AgentLoopState:
+    steps = int(state.get("steps", 0)) + 1
+    observations = state.get("observations", [])
+    if steps > MAX_AGENT_STEPS:
+        return {
+            "steps": steps,
+            "tool": "finish",
+            "done": True,
+            "reply": state.get("last_reply") or "已达到本轮工具调用上限。",
+        }
+
+    observation_text = json.dumps(observations[-4:], ensure_ascii=False, default=str)
+    plan = await chat_json(
+        system=AGENT_TOOL_PROMPT,
+        user=(
+            f"用户请求：{state['content']}\n"
+            f"已完成工具调用：{observation_text[:8000] if observations else '无'}\n"
+            f"当前步骤：{steps}/{MAX_AGENT_STEPS}"
+        ),
+    )
+    tool = str(plan.get("tool") or "finish")
+    args = plan.get("args") if isinstance(plan.get("args"), dict) else {}
+    return {
+        "steps": steps,
+        "tool": tool,
+        "args": args,
+        "reply": str(plan.get("reply") or "").strip() or "处理完成。",
+        "done": bool(plan.get("done", True)),
+    }
+
+
+async def _agent_act_node(state: AgentLoopState) -> AgentLoopState:
+    if state.get("tool") == "finish":
+        return {
+            "done": True,
+            "last_reply": state.get("reply") or "处理完成。",
+            "last_extra": {"result_type": "message"},
+        }
+    try:
+        reply, extra = await _execute_agent_tool(
+            state["db"],
+            state["user"],
+            state["session"],
+            state.get("tool", ""),
+            state.get("args", {}),
+        )
+    except Exception as exc:
+        reply = f"操作失败：{str(exc)[:300]}"
+        extra = {"result_type": "error"}
+
+    observation = {
+        "tool": state.get("tool"),
+        "result_type": extra.get("result_type"),
+        "reply": reply,
+        "data": extra,
+    }
+    return {
+        "observations": [*state.get("observations", []), observation],
+        "last_reply": reply,
+        "last_extra": extra,
+        "done": bool(state.get("done", True))
+        or extra.get("result_type") in {"pending_action", "job_started", "navigate"}
+        or extra.get("result_type") == "error",
+    }
+
+
+def _agent_plan_route(state: AgentLoopState) -> str:
+    return "end" if state.get("tool") == "finish" else "act"
+
+
+def _agent_act_route(state: AgentLoopState) -> str:
+    return "end" if state.get("done") else "plan"
+
+
+_agent_builder = StateGraph(AgentLoopState)
+_agent_builder.add_node("plan", _agent_plan_node)
+_agent_builder.add_node("act", _agent_act_node)
+_agent_builder.add_edge(START, "plan")
+_agent_builder.add_conditional_edges(
+    "plan",
+    _agent_plan_route,
+    {"act": "act", "end": END},
+)
+_agent_builder.add_conditional_edges(
+    "act",
+    _agent_act_route,
+    {"plan": "plan", "end": END},
+)
+agent_graph = _agent_builder.compile()
 
 
 async def _retrieve_knowledge(
@@ -521,7 +789,7 @@ async def create_session(
     default_titles = {
         "retrieval": "知识问答",
         "quiz": "随堂提问",
-        "agent": "Agent 工作台",
+        "agent": "AI 助手",
     }
     session = ChatSession(
         user_id=user.id,
@@ -543,11 +811,54 @@ async def list_sessions(
         (
             await db.scalars(
                 select(ChatSession)
-                .where(ChatSession.user_id == user.id)
+                .where(
+                    ChatSession.user_id == user.id,
+                    ChatSession.deleted_at.is_(None),
+                )
                 .order_by(ChatSession.updated_at.desc())
             )
         ).all()
     )
+
+
+@router.patch("/sessions/{session_id}", response_model=ChatSessionOut)
+async def update_session(
+    session_id: int,
+    payload: ChatSessionUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ChatSession:
+    session = await _owned_session(db, session_id, user.id)
+    session.title = payload.title.strip() or session.title
+    session.updated_at = utc_now()
+    await db.commit()
+    await db.refresh(session)
+    return session
+
+
+@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_session(
+    session_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    session = await _owned_session(db, session_id, user.id)
+    actions = list(
+        (
+            await db.scalars(
+                select(AgentAction).where(
+                    AgentAction.user_id == user.id,
+                    AgentAction.session_id == session.id,
+                    AgentAction.status == "pending_confirmation",
+                )
+            )
+        ).all()
+    )
+    for action in actions:
+        action.status = "cancelled"
+        action.error = "会话已删除"
+    session.deleted_at = utc_now()
+    await db.commit()
 
 
 @router.get("/sessions/{session_id}", response_model=ChatSessionDetailOut)
@@ -609,14 +920,23 @@ async def agent_message(
     db.add(user_message)
     await db.flush()
 
-    plan = await chat_json(
-        system=AGENT_TOOL_PROMPT,
-        user=payload.content,
-    )
-    tool = str(plan.get("tool") or "")
-    args = plan.get("args") if isinstance(plan.get("args"), dict) else {}
     try:
-        reply, extra = await _execute_agent_tool(db, user, session, tool, args)
+        state = await agent_graph.ainvoke(
+            {
+                "content": payload.content,
+                "observations": [],
+                "db": db,
+                "user": user,
+                "session": session,
+            }
+        )
+        reply = (
+            state.get("reply")
+            if state.get("tool") == "finish"
+            else state.get("last_reply") or state.get("reply")
+        ) or "处理完成。"
+        extra = state.get("last_extra") or {"result_type": "message"}
+        extra["steps"] = state.get("steps", 0)
     except Exception as exc:
         reply = f"操作失败：{str(exc)[:300]}"
         extra = {"result_type": "error"}
@@ -656,12 +976,37 @@ async def _execute_confirmed_action(
 
         job = await approve_job(int(args["job_id"]), user, db)
         return {"job_id": job.id, "status": job.status}
+    if action.action_type == "reject_review":
+        job = await db.get(IngestJob, int(args["job_id"]))
+        if not job or job.user_id != user.id:
+            raise ValueError("审核批次不存在")
+        job.status = "failed"
+        job.stage = "rejected"
+        job.error = "用户拒绝了该审核批次"
+        job.completed_at = utc_now()
+        return {"job_id": job.id, "status": job.status}
     if action.action_type == "delete_knowledge":
         item = await db.get(KnowledgeItem, int(args["entry_id"]))
         if not item or item.user_id != user.id:
             raise ValueError("知识不存在")
         item.deleted_at = utc_now()
         return {"entry_id": item.id, "deleted": True}
+    if action.action_type == "update_knowledge":
+        from app.api.knowledge import update_knowledge
+        from app.schemas.knowledge import KnowledgeUpdate
+
+        fields = {
+            key: args[key]
+            for key in ("title", "content", "summary", "type_id", "tags", "content_format")
+            if key in args
+        }
+        item = await update_knowledge(
+            int(args["entry_id"]),
+            KnowledgeUpdate(**fields),
+            user,
+            db,
+        )
+        return {"entry_id": item.id, "title": item.title}
     if action.action_type == "delete_type":
         from app.api.knowledge import delete_type_with_strategy
         from app.schemas.knowledge import TypeDeleteInput
@@ -688,7 +1033,7 @@ async def _execute_confirmed_action(
             user,
             db,
         )
-        return {"type_id": kind.id, "path": kind.path}
+        return {"type_id": kind.id, "name": kind.name}
     if action.action_type == "rename_type":
         from app.api.knowledge import update_type
         from app.schemas.knowledge import KnowledgeTypeUpdate
@@ -699,8 +1044,38 @@ async def _execute_confirmed_action(
             user,
             db,
         )
-        return {"type_id": kind.id, "path": kind.path}
+        return {"type_id": kind.id, "name": kind.name}
+    if action.action_type == "delete_wrong_question":
+        wrong = await db.get(WrongQuestion, int(args["wrong_id"]))
+        if (
+            not wrong
+            or wrong.user_id != user.id
+            or wrong.deleted_at is not None
+        ):
+            raise ValueError("错题不存在")
+        wrong.deleted_at = utc_now()
+        return {"wrong_id": wrong.id, "deleted": True}
     raise ValueError("不支持的动作")
+
+
+@router.get("/actions/pending", response_model=list[AgentActionOut])
+async def list_pending_agent_actions(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[AgentAction]:
+    return list(
+        (
+            await db.scalars(
+                select(AgentAction)
+                .where(
+                    AgentAction.user_id == user.id,
+                    AgentAction.status == "pending_confirmation",
+                )
+                .order_by(AgentAction.created_at.desc())
+                .limit(30)
+            )
+        ).all()
+    )
 
 
 @router.post("/actions/{action_id}/confirm", response_model=AgentActionOut)

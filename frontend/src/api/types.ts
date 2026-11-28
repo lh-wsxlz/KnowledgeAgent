@@ -38,14 +38,10 @@ export interface ListUsersParams {
 
 export interface KnowledgeType {
   id: number
-  parent_id: number | null
   name: string
-  path: string
   description: string | null
-  depth: number
   created_by_ai: boolean
   created_at: string
-  children?: KnowledgeType[]
 }
 
 export interface KnowledgeTypeSuggestion {
@@ -58,9 +54,8 @@ export interface KnowledgeTypeSuggestion {
 
 export interface KnowledgeTypeDeleteImpact {
   type_id: number
-  path: string
+  name: string
   knowledge_count: number
-  child_count: number
   sample_titles: string[]
 }
 
@@ -98,8 +93,8 @@ export interface KnowledgeItem {
   id: number
   source_job_id: number | null
   type_id: number | null
-  type_path: string | null
-  suggested_type_path: string[] | null
+  type_name: string | null
+  suggested_type_name: string | null
   type_confidence: number | null
   type_reason: string | null
   title: string | null
@@ -141,6 +136,7 @@ export interface KnowledgeListParams {
 export interface KnowledgeDashboard {
   total_knowledge: number
   question_count: number
+  pending_agent_actions: number
   pending_review: number
   active_jobs: number
   recent_knowledge: KnowledgeItem[]
@@ -183,6 +179,7 @@ export interface ChatSessionDetail {
 
 export interface AgentAction {
   id: number
+  session_id: number | null
   action_type: string
   payload: Record<string, unknown>
   summary: string

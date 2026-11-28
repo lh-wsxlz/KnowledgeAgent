@@ -32,6 +32,7 @@ class ChatSession(Base):
         onupdate=utc_now,
         server_default=func.now(),
     )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
 
 
 class ChatMessage(Base):

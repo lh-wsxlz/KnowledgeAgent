@@ -16,15 +16,8 @@ export async function listKnowledgeTypes(): Promise<KnowledgeType[]> {
   return data
 }
 
-export async function getKnowledgeTypeTree(): Promise<KnowledgeType[]> {
-  const { data } = await apiClient.get<KnowledgeType[]>('/knowledge/types/tree')
-  return data
-}
-
 export async function createKnowledgeType(payload: {
   name: string
-  parent_id?: number
-  path?: string[]
   description?: string
 }): Promise<KnowledgeType> {
   const { data } = await apiClient.post<KnowledgeType>('/knowledge/types', payload)
@@ -47,17 +40,6 @@ export async function updateKnowledgeType(
   payload: { name?: string; description?: string },
 ): Promise<KnowledgeType> {
   const { data } = await apiClient.patch<KnowledgeType>(`/knowledge/types/${id}`, payload)
-  return data
-}
-
-export async function moveKnowledgeType(
-  id: number,
-  parentId: number | null,
-): Promise<KnowledgeType> {
-  const { data } = await apiClient.post<KnowledgeType>(
-    `/knowledge/types/${id}/move`,
-    { parent_id: parentId },
-  )
   return data
 }
 

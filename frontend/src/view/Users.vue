@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import {
@@ -459,7 +459,7 @@ onMounted(() => {
   gap: 8px;
   padding: 18px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 6px;
   background: var(--surface);
 }
 
@@ -487,7 +487,7 @@ onMounted(() => {
   grid-template-columns: 160px 1fr 140px;
   gap: 12px;
   padding: 10px;
-  border-radius: 9px;
+  border-radius: 4px;
   background: #faf9f4;
   color: var(--muted);
   font-size: 11px;
@@ -503,7 +503,7 @@ onMounted(() => {
 .panel {
   padding: 24px;
   border: 1px solid var(--line);
-  border-radius: 22px;
+  border-radius: 8px;
   background: var(--surface);
   box-shadow: var(--shadow-soft);
 }
@@ -537,7 +537,7 @@ onMounted(() => {
   gap: 11px;
   padding: 13px;
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: 6px;
   background: #fffdf9;
 }
 
