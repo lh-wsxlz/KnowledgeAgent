@@ -7,6 +7,7 @@ import {
   approveIngestJob,
   createKnowledgeType,
   deleteKnowledge,
+  deleteReviewDraft,
   getIngestJob,
   getKnowledge,
   ingestFile,
@@ -60,6 +61,7 @@ let jobSource: EventSource | null = null
 const reviewOpen = ref(false)
 const drafts = ref<KnowledgeItem[]>([])
 const draftTags = ref<Record<number, string>>({})
+const deletingDraftId = ref<number | null>(null)
 const revisionInstruction = ref('')
 
 const detail = ref<KnowledgeItem | null>(null)
@@ -279,6 +281,27 @@ async function saveDraft(draft: KnowledgeItem) {
     draftTags.value[draft.id] = listText(updated.tags)
   } catch (error) {
     errorMessage.value = errorText(error, '草稿保存失败')
+  }
+}
+
+async function removeDraft(draft: KnowledgeItem) {
+  if (!activeJob.value) return
+  if (!window.confirm(`确定删除待审核条目“${knowledgeLabel(draft)}”吗？`)) return
+  deletingDraftId.value = draft.id
+  try {
+    const job = await deleteReviewDraft(activeJob.value.id, draft.id)
+    drafts.value = drafts.value.filter((item) => item.id !== draft.id)
+    delete draftTags.value[draft.id]
+    activeJob.value = job
+    if (!drafts.value.length) {
+      reviewOpen.value = false
+      activeJob.value = null
+      jobEvents.value = []
+    }
+  } catch (error) {
+    errorMessage.value = errorText(error, '待审核条目删除失败')
+  } finally {
+    deletingDraftId.value = null
   }
 }
 
@@ -662,6 +685,13 @@ onBeforeUnmount(closeJobSource)
               </button>
               <button class="button button-quiet button-small" @click="saveDraft(draft)">
                 保存此条
+              </button>
+              <button
+                class="text-button text-danger"
+                :disabled="deletingDraftId === draft.id"
+                @click="removeDraft(draft)"
+              >
+                {{ deletingDraftId === draft.id ? '删除中…' : '删除' }}
               </button>
             </div>
             <ul v-if="draft.ai_notes?.length" class="notes">
@@ -1075,7 +1105,7 @@ onBeforeUnmount(closeJobSource)
 }
 
 .draft-grid {
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   gap: 8px;
 }
 

@@ -75,7 +75,7 @@ class Settings(BaseSettings):
     MAX_UPLOAD_BYTES: int = 20 * 1024 * 1024
     CHUNK_SIZE: int = 1600
     AI_REVIEW_CONCURRENCY: int = 3
-    AI_REVIEW_MAX_TOKENS: int = 6000
+    AI_REVIEW_MAX_TOKENS: int = 10000
 
 
 settings = Settings()

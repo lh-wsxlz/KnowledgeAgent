@@ -688,6 +688,7 @@ async def get_job_detail(
                     KnowledgeItem.user_id == user.id,
                     KnowledgeItem.source_job_id == job_id,
                     KnowledgeItem.status == "pending_review",
+                    KnowledgeItem.deleted_at.is_(None),
                 )
                 .order_by(KnowledgeItem.id)
             )
@@ -707,6 +708,50 @@ async def get_job_detail(
         drafts=await _knowledge_outputs(db, drafts),
         events=[IngestJobEventOut.model_validate(event) for event in events],
     )
+
+
+@router.delete("/jobs/{job_id}/drafts/{knowledge_id}", response_model=IngestJobOut)
+async def delete_review_draft(
+    job_id: int,
+    knowledge_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> IngestJob:
+    job = await _owned_job(db, job_id, user.id)
+    item = await db.get(KnowledgeItem, knowledge_id)
+    if (
+        not item
+        or item.user_id != user.id
+        or item.source_job_id != job.id
+        or item.status != "pending_review"
+        or item.deleted_at is not None
+    ):
+        raise HTTPException(status_code=404, detail="待审核条目不存在")
+
+    item.deleted_at = utc_now()
+    await db.flush()
+    remaining = int(
+        await db.scalar(
+            select(func.count())
+            .select_from(KnowledgeItem)
+            .where(
+                KnowledgeItem.user_id == user.id,
+                KnowledgeItem.source_job_id == job.id,
+                KnowledgeItem.status == "pending_review",
+                KnowledgeItem.deleted_at.is_(None),
+            )
+        )
+        or 0
+    )
+    job.draft_count = remaining
+    if remaining == 0:
+        job.status = "completed"
+        job.stage = "completed"
+        job.progress = 100
+        job.completed_at = utc_now()
+    await db.commit()
+    await db.refresh(job)
+    return job
 
 
 @router.get("/jobs/{job_id}/events")
@@ -754,6 +799,7 @@ async def approve_job(
                     KnowledgeItem.user_id == user.id,
                     KnowledgeItem.source_job_id == job_id,
                     KnowledgeItem.status == "pending_review",
+                    KnowledgeItem.deleted_at.is_(None),
                 )
             )
         ).all()

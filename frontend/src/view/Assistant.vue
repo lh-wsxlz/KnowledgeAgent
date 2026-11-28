@@ -164,6 +164,24 @@ async function sendAgent() {
   input.value = ''
   streaming.value = true
   errorMessage.value = ''
+  const temporaryUser: ChatMessage = {
+    id: -Date.now(),
+    role: 'user',
+    content,
+    citations: null,
+    extra: null,
+    created_at: new Date().toISOString(),
+  }
+  const temporaryAssistant: ChatMessage = {
+    id: -Date.now() - 1,
+    role: 'assistant',
+    content: 'Agent 正在理解请求并选择工具…',
+    citations: null,
+    extra: null,
+    created_at: new Date().toISOString(),
+  }
+  messages.value.push(temporaryUser, temporaryAssistant)
+  await scrollToBottom()
   try {
     await sendAgentMessage(activeSession.value.id, content)
     const detail = await getChatSession(activeSession.value.id)
@@ -172,6 +190,16 @@ async function sendAgent() {
     await scrollToBottom()
   } catch (error) {
     errorMessage.value = errorText(error, 'Agent 操作失败')
+    if (activeSession.value) {
+      try {
+        messages.value = (await getChatSession(activeSession.value.id)).messages
+      } catch {
+        messages.value = messages.value.filter(
+          (message) =>
+            message.id !== temporaryUser.id && message.id !== temporaryAssistant.id,
+        )
+      }
+    }
   } finally {
     streaming.value = false
   }

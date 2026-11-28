@@ -919,6 +919,9 @@ async def agent_message(
     )
     db.add(user_message)
     await db.flush()
+    session.updated_at = utc_now()
+    await db.commit()
+    await db.refresh(user_message)
 
     try:
         state = await agent_graph.ainvoke(

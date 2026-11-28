@@ -136,6 +136,16 @@ export async function approveIngestJob(jobId: number): Promise<IngestJob> {
   return data
 }
 
+export async function deleteReviewDraft(
+  jobId: number,
+  knowledgeId: number,
+): Promise<IngestJob> {
+  const { data } = await apiClient.delete<IngestJob>(
+    `/knowledge/jobs/${jobId}/drafts/${knowledgeId}`,
+  )
+  return data
+}
+
 export async function listKnowledge(params: KnowledgeListParams = {}): Promise<KnowledgeList> {
   const { data } = await apiClient.get<KnowledgeList>('/knowledge', { params })
   return data

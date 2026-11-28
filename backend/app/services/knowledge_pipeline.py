@@ -613,6 +613,7 @@ async def run_revision_job(
                 KnowledgeItem.user_id == user_id,
                 KnowledgeItem.source_job_id == job_id,
                 KnowledgeItem.status == "pending_review",
+                KnowledgeItem.deleted_at.is_(None),
             )
             if knowledge_ids:
                 statement = statement.where(KnowledgeItem.id.in_(knowledge_ids))
