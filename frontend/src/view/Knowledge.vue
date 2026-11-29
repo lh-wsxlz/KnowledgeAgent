@@ -5,9 +5,12 @@ import { useRoute } from 'vue-router'
 import {
   ApiError,
   approveIngestJob,
+  approveReviewDrafts,
+  batchUpdateKnowledge,
   createKnowledgeType,
   deleteKnowledge,
   deleteReviewDraft,
+  deleteReviewDrafts,
   getIngestJob,
   getKnowledge,
   ingestFile,
@@ -19,6 +22,7 @@ import {
   listRelatedKnowledge,
   mergeKnowledgeTypes,
   reviseIngestDrafts,
+  setReviewDraftsType,
   updateKnowledge,
   watchIngestJob,
   type IngestJob,
@@ -63,6 +67,9 @@ const drafts = ref<KnowledgeItem[]>([])
 const draftTags = ref<Record<number, string>>({})
 const deletingDraftId = ref<number | null>(null)
 const revisionInstruction = ref('')
+const selectedDraftIds = ref<number[]>([])
+const reviewBatchTypeId = ref<number | null>(null)
+const bulkBusy = ref(false)
 
 const detail = ref<KnowledgeItem | null>(null)
 const savingDetail = ref(false)
@@ -75,6 +82,8 @@ const detailEdit = reactive({
   type_id: null as number | null,
   content_format: 'mixed',
 })
+const selectedItemIds = ref<number[]>([])
+const knowledgeBatchTypeId = ref<number | null>(null)
 
 const page = computed(() => Math.floor(offset.value / limit) + 1)
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / limit)))
@@ -82,8 +91,45 @@ const latestJobMessage = computed(
   () => jobEvents.value.at(-1)?.message || activeJob.value?.stage || '等待处理',
 )
 const visibleJobEvents = computed(() => jobEvents.value.slice(-8))
+const selectedDrafts = computed(() =>
+  drafts.value.filter((item) => selectedDraftIds.value.includes(item.id)),
+)
+const allDraftsSelected = computed(
+  () => drafts.value.length > 0 && selectedDrafts.value.length === drafts.value.length,
+)
+const allItemsSelected = computed(
+  () => items.value.length > 0 && selectedItemIds.value.length === items.value.length,
+)
 function errorText(error: unknown, fallback: string) {
   return error instanceof ApiError ? error.message : fallback
+}
+
+function notifyReviewStatusChanged() {
+  window.dispatchEvent(new Event('review-status-changed'))
+}
+
+function toggleDraftSelection(id: number, checked: boolean) {
+  selectedDraftIds.value = checked
+    ? [...new Set([...selectedDraftIds.value, id])]
+    : selectedDraftIds.value.filter((item) => item !== id)
+}
+
+function toggleAllDrafts() {
+  selectedDraftIds.value = allDraftsSelected.value
+    ? []
+    : drafts.value.map((item) => item.id)
+}
+
+function toggleItemSelection(id: number, checked: boolean) {
+  selectedItemIds.value = checked
+    ? [...new Set([...selectedItemIds.value, id])]
+    : selectedItemIds.value.filter((item) => item !== id)
+}
+
+function toggleAllItems() {
+  selectedItemIds.value = allItemsSelected.value
+    ? []
+    : items.value.map((item) => item.id)
 }
 
 function parseAliases(value: string): string[] {
@@ -119,6 +165,7 @@ async function loadItems() {
     })
     items.value = result.items
     total.value = result.total
+    selectedItemIds.value = []
   } catch (error) {
     errorMessage.value = errorText(error, '知识列表加载失败')
   } finally {
@@ -258,6 +305,8 @@ async function openReview(jobId: number) {
     activeJob.value = result.job
     jobEvents.value = result.events
     drafts.value = result.drafts
+    selectedDraftIds.value = []
+    reviewBatchTypeId.value = null
     draftTags.value = Object.fromEntries(
       result.drafts.map((draft) => [draft.id, listText(draft.tags)]),
     )
@@ -267,7 +316,7 @@ async function openReview(jobId: number) {
   }
 }
 
-async function saveDraft(draft: KnowledgeItem) {
+async function saveDraft(draft: KnowledgeItem): Promise<boolean> {
   try {
     const updated = await updateKnowledge(draft.id, {
       title: draft.title || null,
@@ -279,8 +328,10 @@ async function saveDraft(draft: KnowledgeItem) {
     })
     Object.assign(draft, updated)
     draftTags.value[draft.id] = listText(updated.tags)
+    return true
   } catch (error) {
     errorMessage.value = errorText(error, '草稿保存失败')
+    return false
   }
 }
 
@@ -291,12 +342,14 @@ async function removeDraft(draft: KnowledgeItem) {
   try {
     const job = await deleteReviewDraft(activeJob.value.id, draft.id)
     drafts.value = drafts.value.filter((item) => item.id !== draft.id)
+    selectedDraftIds.value = selectedDraftIds.value.filter((item) => item !== draft.id)
     delete draftTags.value[draft.id]
     activeJob.value = job
     if (!drafts.value.length) {
       reviewOpen.value = false
       activeJob.value = null
       jobEvents.value = []
+      notifyReviewStatusChanged()
     }
   } catch (error) {
     errorMessage.value = errorText(error, '待审核条目删除失败')
@@ -313,10 +366,13 @@ async function createTypeForDraft(draft: KnowledgeItem) {
 async function modifyWithAi() {
   if (!activeJob.value || !revisionInstruction.value.trim()) return
   try {
+    const targetIds = selectedDraftIds.value.length
+      ? selectedDraftIds.value
+      : drafts.value.map((item) => item.id)
     await reviseIngestDrafts(
       activeJob.value.id,
       revisionInstruction.value.trim(),
-      drafts.value.map((item) => item.id),
+      targetIds,
     )
     reviewOpen.value = false
     watchJob(activeJob.value.id, jobEvents.value.at(-1)?.id ?? 0)
@@ -325,16 +381,95 @@ async function modifyWithAi() {
   }
 }
 
+async function batchSetDraftType() {
+  if (!activeJob.value || !selectedDrafts.value.length) return
+  bulkBusy.value = true
+  try {
+    const updated = await setReviewDraftsType(
+      activeJob.value.id,
+      selectedDrafts.value.map((item) => item.id),
+      reviewBatchTypeId.value,
+    )
+    const byId = new Map(updated.map((item) => [item.id, item]))
+    for (const draft of drafts.value) {
+      const next = byId.get(draft.id)
+      if (!next) continue
+      draft.type_id = next.type_id
+      draft.type_name = next.type_name
+      draft.suggested_type_name = next.suggested_type_name
+      draft.type_confidence = next.type_confidence
+      draft.type_reason = next.type_reason
+    }
+  } catch (error) {
+    errorMessage.value = errorText(error, '批量修改类型失败')
+  } finally {
+    bulkBusy.value = false
+  }
+}
+
+async function removeSelectedDrafts() {
+  if (!activeJob.value || !selectedDrafts.value.length) return
+  if (!window.confirm(`确定删除选中的 ${selectedDrafts.value.length} 条草稿吗？`)) {
+    return
+  }
+  bulkBusy.value = true
+  try {
+    const ids = new Set(selectedDraftIds.value)
+    const job = await deleteReviewDrafts(activeJob.value.id, [...ids])
+    drafts.value = drafts.value.filter((item) => !ids.has(item.id))
+    selectedDraftIds.value = []
+    activeJob.value = job
+    if (!drafts.value.length) {
+      reviewOpen.value = false
+      activeJob.value = null
+      jobEvents.value = []
+      notifyReviewStatusChanged()
+    }
+  } catch (error) {
+    errorMessage.value = errorText(error, '批量删除草稿失败')
+  } finally {
+    bulkBusy.value = false
+  }
+}
+
+async function approveSelectedDrafts() {
+  if (!activeJob.value || !selectedDrafts.value.length) return
+  bulkBusy.value = true
+  try {
+    const selectedIds = selectedDrafts.value.map((item) => item.id)
+    const saved = await Promise.all(selectedDrafts.value.map(saveDraft))
+    if (!saved.every(Boolean)) return
+    const job = await approveReviewDrafts(activeJob.value.id, selectedIds)
+    const approved = new Set(selectedIds)
+    drafts.value = drafts.value.filter((item) => !approved.has(item.id))
+    selectedDraftIds.value = []
+    activeJob.value = job
+    notifyReviewStatusChanged()
+    if (job.status === 'completed') {
+      reviewOpen.value = false
+      activeJob.value = null
+      jobEvents.value = []
+    }
+    await loadItems()
+  } catch (error) {
+    errorMessage.value = errorText(error, '批量入库失败')
+  } finally {
+    bulkBusy.value = false
+  }
+}
+
 async function approveAll() {
   if (!activeJob.value) return
   try {
-    await Promise.all(drafts.value.map((draft) => saveDraft(draft)))
+    const saved = await Promise.all(drafts.value.map((draft) => saveDraft(draft)))
+    if (!saved.every(Boolean)) return
     await approveIngestJob(activeJob.value.id)
     reviewOpen.value = false
     activeJob.value = null
     drafts.value = []
     jobEvents.value = []
     await loadItems()
+    notifyReviewStatusChanged()
   } catch (error) {
     errorMessage.value = errorText(error, '审核入库失败')
   }
@@ -396,6 +531,44 @@ async function removeDetail() {
     await loadItems()
   } catch (error) {
     errorMessage.value = errorText(error, '知识删除失败')
+  }
+}
+
+async function removeSelectedItems() {
+  if (!selectedItemIds.value.length) return
+  if (!window.confirm(`确定删除选中的 ${selectedItemIds.value.length} 条知识吗？`)) {
+    return
+  }
+  bulkBusy.value = true
+  try {
+    await batchUpdateKnowledge({
+      knowledge_ids: selectedItemIds.value,
+      action: 'delete',
+    })
+    selectedItemIds.value = []
+    await loadItems()
+  } catch (error) {
+    errorMessage.value = errorText(error, '批量删除知识失败')
+  } finally {
+    bulkBusy.value = false
+  }
+}
+
+async function setSelectedItemsType() {
+  if (!selectedItemIds.value.length) return
+  bulkBusy.value = true
+  try {
+    await batchUpdateKnowledge({
+      knowledge_ids: selectedItemIds.value,
+      action: 'set_type',
+      type_id: knowledgeBatchTypeId.value,
+    })
+    selectedItemIds.value = []
+    await loadItems()
+  } catch (error) {
+    errorMessage.value = errorText(error, '批量修改知识类型失败')
+  } finally {
+    bulkBusy.value = false
   }
 }
 
@@ -588,25 +761,72 @@ onBeforeUnmount(closeJobSource)
           <button class="button button-primary">查询</button>
         </form>
 
+        <div v-if="items.length" class="batch-toolbar">
+          <label class="select-control">
+            <input
+              type="checkbox"
+              :checked="allItemsSelected"
+              @change="toggleAllItems"
+            />
+            全选本页
+          </label>
+          <span class="selection-count">
+            已选 {{ selectedItemIds.length }} / {{ items.length }}
+          </span>
+          <select v-model="knowledgeBatchTypeId" class="control">
+            <option :value="null">设为未分类</option>
+            <option v-for="type in types" :key="type.id" :value="type.id">
+              {{ type.name }}
+            </option>
+          </select>
+          <button
+            class="button button-quiet button-small"
+            :disabled="!selectedItemIds.length || bulkBusy"
+            @click="setSelectedItemsType"
+          >
+            批量改类型
+          </button>
+          <button
+            class="button button-quiet button-small text-danger"
+            :disabled="!selectedItemIds.length || bulkBusy"
+            @click="removeSelectedItems"
+          >
+            批量删除
+          </button>
+        </div>
+
         <div v-if="loading" class="empty-state">正在加载知识…</div>
         <div v-else-if="items.length === 0" class="empty-state">
           还没有已入库的知识。
         </div>
         <div v-else class="knowledge-grid">
-          <button
+          <article
             v-for="item in items"
             :key="item.id"
             class="knowledge-card"
-            type="button"
-            @click="openDetail(item)"
+            :class="{ selected: selectedItemIds.includes(item.id) }"
           >
-            <span class="card-meta">{{ item.type_name || '类型待确认' }}</span>
-            <strong>{{ knowledgeLabel(item) }}</strong>
-            <p>{{ item.content }}</p>
-            <span class="entry-meta">
-              {{ item.query_links.length }} 个 Agent关联 · {{ item.tags.length }} 个标签
-            </span>
-          </button>
+            <label class="card-select" @click.stop>
+              <input
+                type="checkbox"
+                :checked="selectedItemIds.includes(item.id)"
+                @change="
+                  toggleItemSelection(
+                    item.id,
+                    ($event.target as HTMLInputElement).checked,
+                  )
+                "
+              />
+            </label>
+            <button class="card-body" type="button" @click="openDetail(item)">
+              <span class="card-meta">{{ item.type_name || '类型待确认' }}</span>
+              <strong>{{ knowledgeLabel(item) }}</strong>
+              <p>{{ item.content }}</p>
+              <span class="entry-meta">
+                {{ item.query_links.length }} 个 Agent关联 · {{ item.tags.length }} 个标签
+              </span>
+            </button>
+          </article>
         </div>
 
         <div class="pagination">
@@ -637,7 +857,9 @@ onBeforeUnmount(closeJobSource)
             <h2>审核知识草稿</h2>
             <p>可以修改标题、问题、标签、内容与类型，确认整批后才会入库。</p>
           </div>
-          <button class="text-button" @click="reviewOpen = false">关闭</button>
+          <span class="review-progress-label">
+            剩余 {{ drafts.length }} 条
+          </span>
         </div>
         <div class="revision-row">
           <input
@@ -645,10 +867,74 @@ onBeforeUnmount(closeJobSource)
             class="control"
             placeholder="告诉 AI 如何修改，例如：保留问答结构，只修正错误"
           />
-          <button class="button button-quiet" @click="modifyWithAi">AI 修改</button>
+          <button class="button button-quiet" @click="modifyWithAi">
+            {{
+              selectedDraftIds.length
+                ? `AI 修改已选 ${selectedDraftIds.length} 条`
+                : 'AI 修改全部'
+            }}
+          </button>
+        </div>
+        <div class="review-batch-toolbar">
+          <label class="select-control">
+            <input
+              type="checkbox"
+              :checked="allDraftsSelected"
+              @change="toggleAllDrafts"
+            />
+            全选
+          </label>
+          <span class="selection-count">
+            已选 {{ selectedDraftIds.length }} / {{ drafts.length }}
+          </span>
+          <select v-model="reviewBatchTypeId" class="control">
+            <option :value="null">设为未分类</option>
+            <option v-for="type in types" :key="type.id" :value="type.id">
+              {{ type.name }}
+            </option>
+          </select>
+          <button
+            class="button button-quiet button-small"
+            :disabled="!selectedDraftIds.length || bulkBusy"
+            @click="batchSetDraftType"
+          >
+            设置类型
+          </button>
+          <button
+            class="button button-quiet button-small text-danger"
+            :disabled="!selectedDraftIds.length || bulkBusy"
+            @click="removeSelectedDrafts"
+          >
+            删除所选
+          </button>
+          <button
+            class="button button-primary button-small"
+            :disabled="!selectedDraftIds.length || bulkBusy"
+            @click="approveSelectedDrafts"
+          >
+            通过所选
+          </button>
         </div>
         <div class="draft-list">
-          <article v-for="draft in drafts" :key="draft.id" class="draft-card">
+          <article
+            v-for="draft in drafts"
+            :key="draft.id"
+            class="draft-card"
+            :class="{ selected: selectedDraftIds.includes(draft.id) }"
+          >
+            <label class="draft-select">
+              <input
+                type="checkbox"
+                :checked="selectedDraftIds.includes(draft.id)"
+                @change="
+                  toggleDraftSelection(
+                    draft.id,
+                    ($event.target as HTMLInputElement).checked,
+                  )
+                "
+              />
+              选择此知识点
+            </label>
             <input
               v-model="draft.title"
               class="control"
@@ -703,7 +989,13 @@ onBeforeUnmount(closeJobSource)
         </div>
         <div class="modal-actions">
           <button class="button button-quiet" @click="reviewOpen = false">稍后审核</button>
-          <button class="button button-primary" @click="approveAll">整批通过并入库</button>
+          <button
+            class="button button-primary"
+            :disabled="bulkBusy || !drafts.length"
+            @click="approveAll"
+          >
+            全部通过并入库
+          </button>
         </div>
       </section>
     </div>
@@ -964,6 +1256,57 @@ onBeforeUnmount(closeJobSource)
   font-size: 12px;
 }
 
+.batch-toolbar,
+.review-batch-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fffdf8;
+}
+
+.review-batch-toolbar {
+  position: sticky;
+  top: -26px;
+  z-index: 3;
+  box-shadow: 0 10px 24px rgb(31 46 41 / 8%);
+}
+
+.select-control,
+.draft-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.select-control input,
+.draft-select input,
+.card-select input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-strong);
+}
+
+.selection-count {
+  min-width: 72px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.batch-toolbar .control,
+.review-batch-toolbar .control {
+  width: min(180px, 100%);
+  min-height: 34px;
+  padding-block: 5px;
+  font-size: 11px;
+}
+
 .knowledge-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -971,20 +1314,54 @@ onBeforeUnmount(closeJobSource)
 }
 
 .knowledge-card {
-  display: grid;
+  position: relative;
   min-height: 185px;
-  gap: 9px;
-  padding: 20px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
-  text-align: left;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    transform 160ms ease;
 }
 
-.knowledge-card:hover {
+.knowledge-card:hover,
+.knowledge-card.selected {
   border-color: #a9c6ba;
   transform: translateY(-2px);
+}
+
+.knowledge-card.selected {
+  background: #f5faf7;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.card-select {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+}
+
+.card-body {
+  display: grid;
+  width: 100%;
+  min-height: 185px;
+  gap: 9px;
+  padding: 20px 50px 20px 20px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
 }
 
 .knowledge-card strong {
@@ -1062,6 +1439,15 @@ onBeforeUnmount(closeJobSource)
   font-size: 28px;
 }
 
+.review-progress-label {
+  padding: 6px 9px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .detail-modal .modal-heading {
   position: sticky;
   top: -26px;
@@ -1102,6 +1488,17 @@ onBeforeUnmount(closeJobSource)
   border: 1px solid var(--line);
   border-radius: 6px;
   background: #fff;
+}
+
+.draft-card.selected {
+  border-color: #95bba9;
+  background: #f7fbf8;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.draft-select {
+  width: fit-content;
+  color: var(--muted);
 }
 
 .draft-grid {
@@ -1207,6 +1604,15 @@ onBeforeUnmount(closeJobSource)
   .revision-row {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .review-batch-toolbar {
+    position: static;
+  }
+
+  .batch-toolbar .control,
+  .review-batch-toolbar .control {
+    width: 100%;
   }
 }
 </style>

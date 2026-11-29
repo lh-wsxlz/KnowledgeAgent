@@ -13,6 +13,10 @@ const reviewCount = ref(0)
 const activeJobCount = ref(0)
 let summaryTimer: number | undefined
 
+function handleReviewStatusChanged() {
+  void refreshSummary()
+}
+
 async function refreshSummary() {
   if (!auth.user) {
     reviewCount.value = 0
@@ -31,9 +35,13 @@ async function refreshSummary() {
 
 watch(() => [auth.user?.id, route.fullPath], refreshSummary, { immediate: true })
 onMounted(() => {
+  window.addEventListener('review-status-changed', handleReviewStatusChanged)
   summaryTimer = window.setInterval(refreshSummary, 8000)
 })
-onBeforeUnmount(() => window.clearInterval(summaryTimer))
+onBeforeUnmount(() => {
+  window.clearInterval(summaryTimer)
+  window.removeEventListener('review-status-changed', handleReviewStatusChanged)
+})
 
 async function handleLogout() {
   try {

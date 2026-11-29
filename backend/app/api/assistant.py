@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.config import settings
 from app.database import async_session, get_db
 from app.models.assistant import (
     AgentAction,
@@ -214,6 +215,33 @@ DANGEROUS_TOOLS = {
 }
 
 MAX_AGENT_STEPS = 5
+_INGEST_WORDS = ("整理", "录入", "入库", "保存到知识库", "加入知识库", "提取知识")
+_INSTRUCTION_WITH_COLON = re.compile(
+    r"^(?P<instruction>.{0,140}?(?:整理|录入|入库|保存|加入知识库|提取知识)"
+    r".{0,40}?)[:：]\s*(?P<source>[\s\S]+)$"
+)
+
+
+def _prepare_agent_input(content: str) -> tuple[str, str | None]:
+    if len(content) <= settings.AGENT_INLINE_SOURCE_CHARS:
+        return content, None
+    if not any(word in content for word in _INGEST_WORDS):
+        return content, None
+
+    match = _INSTRUCTION_WITH_COLON.match(content)
+    if match and len(match.group("source").strip()) >= settings.AGENT_INLINE_SOURCE_CHARS:
+        return match.group("instruction").strip(), match.group("source").strip()
+
+    first_line, separator, rest = content.partition("\n")
+    if (
+        separator
+        and len(first_line) <= 160
+        and any(word in first_line for word in _INGEST_WORDS)
+        and len(rest.strip()) >= settings.AGENT_INLINE_SOURCE_CHARS
+    ):
+        return first_line.strip(), rest.strip()
+
+    return "请整理并录入以下知识，保留原有结构和问答关系。", content.strip()
 
 
 AGENT_TOOL_PROMPT = """
@@ -233,7 +261,8 @@ AGENT_PLANNER_V2。你是个人知识库的操作助手。
 - start_quiz: 切换到提问模式
 
 写入工具：
-- create_knowledge: args.title?, args.content, args.tags?, args.instruction?
+- create_knowledge：短内容传 args.content；长内容使用 args.source_message_id，
+  不要重新生成或复制长原文。可同时传 title?/tags?/instruction?。
 - update_knowledge_draft: args.entry_id，以及 title/content/summary/type_id/tags 中要修改的字段
 - revise_review: args.job_id, args.instruction, args.knowledge_ids?
 
@@ -300,7 +329,23 @@ async def _execute_agent_tool(
         return answer, {"result_type": "answer", "citations": citations}
 
     if tool == "create_knowledge":
-        content = str(args.get("content") or "").strip()
+        source_message_id = args.get("source_message_id")
+        source_message = None
+        if source_message_id is not None:
+            try:
+                source_message = await db.get(ChatMessage, int(source_message_id))
+            except (TypeError, ValueError):
+                source_message = None
+            if (
+                not source_message
+                or source_message.session_id != session.id
+                or source_message.role != "user"
+                or not source_message.source_text
+            ):
+                return "知识源不存在或无权访问。", {"result_type": "error"}
+            content = source_message.source_text
+        else:
+            content = str(args.get("content") or "").strip()
         if not content:
             return "请提供要录入的知识内容。", {}
         from app.services.knowledge_pipeline import run_ingest_job, start_background
@@ -312,7 +357,11 @@ async def _execute_agent_tool(
             input_text=content,
             title_hint=str(args.get("title") or "").strip() or None,
             input_tags=[str(tag)[:50] for tag in tags],
-            instruction=str(args.get("instruction") or "").strip() or None,
+            instruction=(
+                str(args.get("instruction") or "").strip()
+                or (source_message.content if source_message else "")
+                or None
+            ),
         )
         db.add(job)
         await db.commit()
@@ -520,6 +569,8 @@ async def _execute_agent_tool(
 
 class AgentLoopState(TypedDict, total=False):
     content: str
+    source_message_id: int | None
+    source_characters: int
     observations: list[dict]
     steps: int
     tool: str
@@ -545,10 +596,17 @@ async def _agent_plan_node(state: AgentLoopState) -> AgentLoopState:
         }
 
     observation_text = json.dumps(observations[-4:], ensure_ascii=False, default=str)
+    source_context = ""
+    if state.get("source_message_id"):
+        source_context = (
+            f"\n附加知识源：source_message_id={state['source_message_id']}，"
+            f"共 {state.get('source_characters', 0)} 字。原文不在当前上下文中，"
+            "调用 create_knowledge 时必须传 source_message_id，不要复制原文。"
+        )
     plan = await chat_json(
         system=AGENT_TOOL_PROMPT,
         user=(
-            f"用户请求：{state['content']}\n"
+            f"用户请求：{state['content']}{source_context}\n"
             f"已完成工具调用：{observation_text[:8000] if observations else '无'}\n"
             f"当前步骤：{steps}/{MAX_AGENT_STEPS}"
         ),
@@ -912,10 +970,23 @@ async def agent_message(
     session = await _owned_session(db, session_id, user.id)
     if session.mode != "agent":
         raise HTTPException(status_code=409, detail="当前会话不是 Agent 模式")
+    content, source_text = _prepare_agent_input(payload.content)
     user_message = ChatMessage(
         session_id=session.id,
         role="user",
-        content=payload.content,
+        content=content,
+        source_text=source_text,
+        extra=(
+            {
+                "kind": "agent_input",
+                "attachment": {
+                    "type": "pasted_text",
+                    "characters": len(source_text),
+                },
+            }
+            if source_text
+            else None
+        ),
     )
     db.add(user_message)
     await db.flush()
@@ -926,7 +997,9 @@ async def agent_message(
     try:
         state = await agent_graph.ainvoke(
             {
-                "content": payload.content,
+                "content": content,
+                "source_message_id": user_message.id if source_text else None,
+                "source_characters": len(source_text or ""),
                 "observations": [],
                 "db": db,
                 "user": user,
@@ -959,7 +1032,7 @@ async def agent_message(
             user.id,
             session.id,
             user_message.id,
-            payload.content,
+            content,
             extra["citations"],
         )
     session.updated_at = utc_now()

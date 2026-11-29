@@ -156,6 +156,24 @@ class RevisionRequest(BaseModel):
     knowledge_ids: list[int] | None = None
 
 
+class ReviewDraftIdsInput(BaseModel):
+    knowledge_ids: list[int] = Field(min_length=1, max_length=200)
+
+
+class ReviewDraftTypeInput(ReviewDraftIdsInput):
+    type_id: int | None = None
+
+
+class KnowledgeBatchInput(BaseModel):
+    knowledge_ids: list[int] = Field(min_length=1, max_length=200)
+    action: Literal["set_type", "delete"]
+    type_id: int | None = None
+
+
+class BatchResultOut(BaseModel):
+    updated: int
+
+
 class NotificationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

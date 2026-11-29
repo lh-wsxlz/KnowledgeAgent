@@ -51,6 +51,20 @@ function errorText(error: unknown, fallback: string) {
   return error instanceof ApiError ? error.message : fallback
 }
 
+function attachmentSummary(message: ChatMessage) {
+  const attachment = message.extra?.attachment as
+    | { type?: string; characters?: number }
+    | undefined
+  if (!attachment?.characters) return ''
+  return `已附加文本 · ${attachment.characters} 字`
+}
+
+function notifyReviewStatusChanged(actionType: string) {
+  if (actionType === 'approve_review' || actionType === 'reject_review') {
+    window.dispatchEvent(new Event('review-status-changed'))
+  }
+}
+
 async function scrollToBottom() {
   await nextTick()
   if (messageList.value) {
@@ -285,6 +299,7 @@ async function confirmAction(message: ChatMessage) {
     const result = await confirmAgentAction(action.id)
     action.status = result.status
     action.result = result.result
+    notifyReviewStatusChanged(action.action_type)
     await loadPendingActions()
   } catch (error) {
     errorMessage.value = errorText(error, '执行 Agent 动作失败')
@@ -314,6 +329,7 @@ async function confirmPendingAction(action: AgentAction) {
     const result = await confirmAgentAction(action.id)
     action.status = result.status
     action.result = result.result
+    notifyReviewStatusChanged(action.action_type)
     await loadPendingActions()
     if (activeSession.value?.id === action.session_id) {
       messages.value = (await getChatSession(activeSession.value.id)).messages
@@ -582,6 +598,9 @@ watch(() => route.query.mode, handleRouteMode)
           :class="['message-bubble', message.role]"
         >
           <p>{{ message.content }}</p>
+          <span v-if="attachmentSummary(message)" class="message-attachment">
+            {{ attachmentSummary(message) }}
+          </span>
           <div v-if="message.citations?.length" class="citations">
             <span v-for="citation in message.citations" :key="citation.id">
               知识#{{ citation.id }} · {{ citation.title }}
@@ -957,6 +976,16 @@ watch(() => route.query.mode, handleRouteMode)
 
 .message-bubble p {
   margin: 0;
+}
+
+.message-attachment {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 7px;
+  border: 1px solid rgb(255 255 255 / 36%);
+  border-radius: 4px;
+  font-size: 10px;
+  opacity: 0.84;
 }
 
 .message-bubble.user {

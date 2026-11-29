@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.database import get_db
-from app.models.knowledge import Notification
+from app.models.knowledge import IngestJob, KnowledgeItem, Notification
 from app.models.users import User
 from app.schemas.knowledge import NotificationOut
 
@@ -21,13 +21,53 @@ async def list_notifications(
     statement = select(Notification).where(Notification.user_id == user.id)
     if unread_only:
         statement = statement.where(Notification.is_read.is_(False))
-    return list(
+    notifications = list(
         (
             await db.scalars(
                 statement.order_by(Notification.created_at.desc()).limit(30)
             )
         ).all()
     )
+    review_job_ids = {
+        item.related_id
+        for item in notifications
+        if item.kind == "knowledge_review"
+        and item.related_id is not None
+        and not item.is_read
+    }
+    if review_job_ids:
+        pending_exists = exists(
+            select(KnowledgeItem.id).where(
+                KnowledgeItem.source_job_id == IngestJob.id,
+                KnowledgeItem.user_id == user.id,
+                KnowledgeItem.status == "pending_review",
+                KnowledgeItem.deleted_at.is_(None),
+            )
+        )
+        pending_job_ids = set(
+            (
+                await db.scalars(
+                    select(IngestJob.id).where(
+                        IngestJob.user_id == user.id,
+                        IngestJob.id.in_(review_job_ids),
+                        IngestJob.status == "pending_review",
+                        pending_exists,
+                    )
+                )
+            ).all()
+        )
+        changed = False
+        for notification in notifications:
+            if (
+                notification.kind == "knowledge_review"
+                and notification.related_id not in pending_job_ids
+                and not notification.is_read
+            ):
+                notification.is_read = True
+                changed = True
+        if changed:
+            await db.commit()
+    return notifications
 
 
 @router.patch("/{notification_id}/read", response_model=NotificationOut)

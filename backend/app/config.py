@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     UPLOAD_DIR: Path = BACKEND_DIR / "storage" / "uploads"
     MAX_UPLOAD_BYTES: int = 20 * 1024 * 1024
     CHUNK_SIZE: int = 1600
+    CHUNK_CONTEXT_CHARS: int = 320
+    AI_CHUNK_PLAN_SAMPLE_CHARS: int = 3000
+    AI_CHUNK_PLAN_MAX_TOKENS: int = 600
+    AGENT_INLINE_SOURCE_CHARS: int = 1500
     AI_REVIEW_CONCURRENCY: int = 3
     AI_REVIEW_MAX_TOKENS: int = 10000
 

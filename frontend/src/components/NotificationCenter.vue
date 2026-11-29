@@ -63,14 +63,20 @@ async function openNotification(notification: Notification) {
   }
 }
 
+function handleReviewStatusChanged() {
+  void refresh()
+}
+
 onMounted(() => {
   void refresh()
+  window.addEventListener('review-status-changed', handleReviewStatusChanged)
   timer = window.setInterval(refresh, 8000)
 })
 
 onBeforeUnmount(() => {
   window.clearInterval(timer)
   window.clearTimeout(toastTimer)
+  window.removeEventListener('review-status-changed', handleReviewStatusChanged)
 })
 </script>
 

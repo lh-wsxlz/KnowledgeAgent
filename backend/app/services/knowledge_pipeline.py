@@ -22,7 +22,7 @@ from app.models.knowledge import (
 )
 from app.models.users import utc_now
 from app.services.ai_client import AIJSONError, chat_json, embed_texts, empty_usage
-from app.services.chunking import split_text
+from app.services.chunking import build_chunk_sample, split_text
 from app.services.events import publish
 from app.services.files import extract_text
 from app.services.job_state import KnowledgeJobState
@@ -45,6 +45,7 @@ class IngestState(TypedDict, total=False):
     job_id: int
     user_id: int
     text: str
+    chunk_strategy: str
     chunks: list[str]
     draft_count: int
 
@@ -136,8 +137,63 @@ async def extract_node(state: IngestState) -> IngestState:
     return {"text": text}
 
 
+async def plan_chunks_node(state: IngestState) -> IngestState:
+    if len(state["text"]) <= settings.CHUNK_SIZE:
+        return {"chunk_strategy": "plain"}
+
+    await _update_job(
+        state["job_id"],
+        stage="planning_chunks",
+        progress=12,
+        message="AI 正在查看文档结构，选择能够保留标题和问答关系的切块方式",
+    )
+    usage = empty_usage()
+    started_at = time.perf_counter()
+    try:
+        result = await chat_json(
+            system=(
+                "CHUNK_PLAN_V1。你是文档切块策略分类器。"
+                "只根据给出的结构样本选择一种策略，只返回 JSON："
+                '{"strategy":"qa|heading_article|plain|mixed","reason":"简短理由"}。'
+                "qa：问答对是主要结构，问题和答案必须留在一起；"
+                "heading_article：标题下有多段正文；"
+                "plain：普通连续笔记；mixed：多种结构并存。"
+            ),
+            user=build_chunk_sample(
+                state["text"],
+                settings.AI_CHUNK_PLAN_SAMPLE_CHARS,
+            ),
+            usage=usage,
+            max_tokens=settings.AI_CHUNK_PLAN_MAX_TOKENS,
+        )
+        strategy = str(result.get("strategy") or "").strip()
+        if strategy not in {"qa", "heading_article", "plain", "mixed"}:
+            strategy = "plain"
+    except Exception as exc:
+        strategy = "plain"
+        result = {"reason": f"策略判断失败，使用普通分段：{str(exc)[:160]}"}
+
+    elapsed = time.perf_counter() - started_at
+    await publish(
+        state["job_id"],
+        "ai_call",
+        {
+            "stage": "chunk_plan",
+            "usage": usage,
+            "elapsed_seconds": round(elapsed, 2),
+            "strategy": strategy,
+            "message": (
+                f"切块策略：{strategy}；{_usage_text(usage)}，"
+                f"耗时 {elapsed:.1f} 秒"
+            ),
+        },
+    )
+    return {"chunk_strategy": strategy}
+
+
 async def chunk_node(state: IngestState) -> IngestState:
-    chunks = split_text(state["text"])
+    strategy = state.get("chunk_strategy", "plain")
+    chunks = split_text(state["text"], strategy)
     if not chunks:
         raise ValueError("文本切块结果为空")
     await _update_job(
@@ -151,6 +207,7 @@ async def chunk_node(state: IngestState) -> IngestState:
         "chunks",
         {
             "count": len(chunks),
+            "strategy": strategy,
             "message": (
                 f"已切成 {len(chunks)} 个知识片段，"
                 f"原文字符数约 {len(state['text'])}"
@@ -165,12 +222,13 @@ def _review_cache_key(
     tags_hint: list[str],
     instruction: str,
     taxonomy_snapshot: str,
+    previous_context: str,
     chunk: str,
 ) -> str:
     value = (
         f"{settings.OPENAI_MODEL}\n{title_hint}\n"
         f"{json.dumps(tags_hint, ensure_ascii=False)}\n"
-        f"{instruction}\n{taxonomy_snapshot}\n{chunk}"
+        f"{instruction}\n{taxonomy_snapshot}\n{previous_context}\n{chunk}"
     )
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
@@ -189,6 +247,57 @@ def _unique_strings(values: object, limit: int = 20) -> list[str]:
         if len(result) >= limit:
             break
     return result
+
+
+def _fallback_point_title(content: str) -> str:
+    first_line = next(
+        (line.strip() for line in content.splitlines() if line.strip()),
+        content.strip(),
+    )
+    return first_line[:80] or "未命名知识点"
+
+
+def _review_points(
+    result: dict,
+    chunk: str,
+    title_hint: str,
+) -> list[dict]:
+    points = result.get("points")
+    if not isinstance(points, list) or not points:
+        points = [result]
+
+    normalized: list[dict] = []
+    for point in points[:8]:
+        if not isinstance(point, dict):
+            continue
+        content = str(point.get("content") or chunk).strip()
+        if not content:
+            continue
+        title = str(point.get("title") or "").strip()
+        body = "\n".join(
+            line
+            for line in content.splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ).strip()
+        placeholder = any(
+            phrase in body
+            for phrase in ("正文为空", "没有正文", "暂无具体内容", "无法整理")
+        )
+        if not body or placeholder or normalize_text(body) == normalize_text(title):
+            continue
+        normalized.append(
+            {
+                **point,
+                "content": content,
+                "title": title
+                or (
+                    title_hint
+                    if len(points) == 1 and title_hint
+                    else _fallback_point_title(content)
+                ),
+            }
+        )
+    return normalized
 
 
 def _usage_text(usage: dict[str, int]) -> str:
@@ -247,6 +356,7 @@ async def _review_chunk(
     index: int,
     total: int,
     chunk: str,
+    previous_context: str,
     title_hint: str,
     tags_hint: list[str],
     instruction: str,
@@ -273,6 +383,7 @@ async def _review_chunk(
         tags_hint,
         instruction,
         taxonomy_snapshot,
+        previous_context,
         chunk,
     )
     usage = empty_usage()
@@ -292,18 +403,27 @@ async def _review_chunk(
         try:
             result = await chat_json(
                 system=(
-                    "KNOWLEDGE_REVIEW_V1。你是知识审核编辑。请按输入原有结构处理，"
+                    "KNOWLEDGE_REVIEW_V2。你是知识审核编辑。"
+                    "把待审核文本拆成一个或多个独立知识点，每个标题只对应一个内容。"
                     "保留关键事实、条件、步骤、问答关系、标题和列表层级；"
                     "在不改变含义的前提下，可以适当精简重复表达。"
                     "只修正明确错误、矛盾和不完整内容，不把内容改写成泛泛摘要。"
+                    "一问一答应形成一个知识点，问题作为标题，答案作为内容；"
+                    "多个并列问答必须拆成多个知识点，不能合并到一个标题下。"
+                    "没有明确标题的知识点自行生成具体、可检索的短标题。"
+                    "相邻短句通常属于同一知识点，只有主题明显不同才拆开。"
+                    "只有标题、正文缺失的片段不要生成知识点；"
+                    "不要输出“正文为空”“暂无可整理内容”等占位说明。"
                     "只返回 JSON 对象，字段为："
-                    '{"title":"可选标题","tags":["领域或检索标签"],'
-                    '"content":"核心内容",'
+                    '{"points":[{"title":"具体标题","tags":["检索标签"],'
+                    '"content":"只属于该标题的内容",'
                     '"format":"qa|note|article|dialogue|code|mixed",'
                     '"summary":"可选短摘要","issues":[{"kind":"错误/建议",'
                     '"message":"说明"}],"type_action":{"action":'
                     '"assign|create","type_id":null或整数,"name":"新类型名",'
-                    '"description":"可选说明"}}。'
+                    '"description":"可选说明"}}]}。'
+                    "points 最多 8 条，通常优先 1-4 条；"
+                    "不要为了增加条目而把一句话单独成点，也不要重复内容。"
                     "type_action 基于给定的扁平类型：能匹配就 assign；"
                     "确实不存在才 create 一个简短的新类型名。"
                     "issues 最多 5 条，每条不超过 50 字；不要编造事实。"
@@ -313,6 +433,8 @@ async def _review_chunk(
                     f"用户提供的标签：{json.dumps(tags_hint, ensure_ascii=False)}\n"
                     f"用户的整理要求：{instruction}\n"
                     f"当前类型：{json.dumps(all_types, ensure_ascii=False)}\n"
+                    f"上一段末尾（仅用于判断内容是否连续，不要写入结果）：\n"
+                    f"{previous_context or '无'}\n"
                     f"待审核文本：\n{chunk}"
                 ),
                 usage=usage,
@@ -320,22 +442,26 @@ async def _review_chunk(
         except AIJSONError as exc:
             format_failed = True
             result = {
-                "title": title_hint or None,
-                "tags": tags_hint,
-                "content": chunk,
-                "format": "mixed",
-                "summary": None,
-                "issues": [
+                "points": [
                     {
-                        "kind": "AI格式错误",
-                        "message": str(exc),
-                    },
-                    {
-                        "kind": "人工审核",
-                        "message": "已保留原文本，请人工检查标题、内容和类型。",
-                    },
+                        "title": title_hint or None,
+                        "tags": tags_hint,
+                        "content": chunk,
+                        "format": "mixed",
+                        "summary": None,
+                        "issues": [
+                            {
+                                "kind": "AI格式错误",
+                                "message": str(exc),
+                            },
+                            {
+                                "kind": "人工审核",
+                                "message": "已保留原文本，请人工检查标题、内容和类型。",
+                            },
+                        ],
+                        "type_action": {},
+                    }
                 ],
-                "type_action": {},
             }
         elapsed = time.perf_counter() - started_at
         await publish(
@@ -345,6 +471,11 @@ async def _review_chunk(
                 "index": index + 1,
                 "total": total,
                 "stage": "review",
+                "points": (
+                    len(result.get("points", []))
+                    if isinstance(result.get("points"), list)
+                    else 0
+                ),
                 "usage": usage,
                 "elapsed_seconds": round(elapsed, 2),
                 "message": (
@@ -402,6 +533,9 @@ async def review_node(state: IngestState) -> IngestState:
                 index,
                 total,
                 chunk,
+                state["chunks"][index - 1][-settings.CHUNK_CONTEXT_CHARS :]
+                if index > 0
+                else "",
                 title_hint,
                 tags_hint,
                 instruction,
@@ -419,60 +553,71 @@ async def review_node(state: IngestState) -> IngestState:
         for future in asyncio.as_completed(tasks):
             index, chunk, result, elapsed, cached, usage = await future
             completed += 1
-            content = str(result.get("content") or chunk).strip()
-            title = str(result.get("title") or title_hint or "").strip() or None
-            tags = _unique_strings(result.get("tags"))
-            tags = _unique_strings([*tags, *tags_hint])
-            issues = (
-                result.get("issues")
-                if isinstance(result.get("issues"), list)
-                else []
-            )
-            type_resolution = await _resolve_type_action(
-                state["user_id"],
-                result.get("type_action"),
-            )
-            type_id = type_resolution.get("type_id")
-            type_name = type_resolution.get("type_name")
-            suggested_name = type_resolution.get("suggested_name")
-            content_format = str(result.get("format") or "mixed")[:20]
-            summary = str(result.get("summary") or "").strip() or None
+            points = _review_points(result, chunk, title_hint)
 
-            async with async_session() as db:
-                item = KnowledgeItem(
-                    user_id=state["user_id"],
-                    source_job_id=state["job_id"],
-                    type_id=type_id,
-                    title=title,
-                    content=content,
-                    content_format=content_format,
-                    summary=summary,
-                    suggested_type_name=suggested_name,
-                    type_confidence=type_resolution.get("confidence"),
-                    type_reason=type_resolution.get("reason"),
-                    status="pending_review",
-                    ai_notes=issues,
+            created_titles: list[str] = []
+            first_type_name = None
+            first_suggested_name = None
+            for point in points:
+                content = point["content"]
+                title = point["title"]
+                tags = _unique_strings(point.get("tags"))
+                tags = _unique_strings([*tags, *tags_hint])
+                issues = (
+                    point.get("issues")
+                    if isinstance(point.get("issues"), list)
+                    else []
                 )
-                db.add(item)
-                await db.flush()
-                for tag_name in tags:
-                    tag = await db.scalar(
-                        select(KnowledgeTag).where(
-                            KnowledgeTag.user_id == state["user_id"],
-                            KnowledgeTag.name == tag_name[:50],
-                        )
-                    )
-                    if not tag:
-                        tag = KnowledgeTag(
-                            user_id=state["user_id"],
-                            name=tag_name[:50],
-                        )
-                        db.add(tag)
-                        await db.flush()
-                    db.add(KnowledgeEntryTag(entry_id=item.id, tag_id=tag.id))
-                await db.commit()
+                type_resolution = await _resolve_type_action(
+                    state["user_id"],
+                    point.get("type_action"),
+                )
+                type_name = type_resolution.get("type_name")
+                suggested_name = type_resolution.get("suggested_name")
+                first_type_name = first_type_name or type_name
+                first_suggested_name = first_suggested_name or suggested_name
 
-            count += 1
+                async with async_session() as db:
+                    item = KnowledgeItem(
+                        user_id=state["user_id"],
+                        source_job_id=state["job_id"],
+                        type_id=type_resolution.get("type_id"),
+                        title=title,
+                        content=content,
+                        content_format=str(point.get("format") or "mixed")[:20],
+                        summary=(
+                            str(point.get("summary") or "").strip() or None
+                        ),
+                        suggested_type_name=suggested_name,
+                        type_confidence=type_resolution.get("confidence"),
+                        type_reason=type_resolution.get("reason"),
+                        status="pending_review",
+                        ai_notes=issues,
+                    )
+                    db.add(item)
+                    await db.flush()
+                    for tag_name in tags:
+                        tag = await db.scalar(
+                            select(KnowledgeTag).where(
+                                KnowledgeTag.user_id == state["user_id"],
+                                KnowledgeTag.name == tag_name[:50],
+                            )
+                        )
+                        if not tag:
+                            tag = KnowledgeTag(
+                                user_id=state["user_id"],
+                                name=tag_name[:50],
+                            )
+                            db.add(tag)
+                            await db.flush()
+                        db.add(
+                            KnowledgeEntryTag(entry_id=item.id, tag_id=tag.id)
+                        )
+                    await db.commit()
+
+                count += 1
+                created_titles.append(title or f"知识 {item.id}")
+
             progress = 20 + int((completed / total) * 70)
             timing = (
                 "主审核缓存命中"
@@ -483,10 +628,11 @@ async def review_node(state: IngestState) -> IngestState:
                 )
             )
             result_message = (
-                f"第 {index + 1}/{total} 段整理完成："
-                f"{title or f'片段 {index + 1}'}"
-                f"（{type_name or suggested_name or '类型待确认'}，"
-                f"{timing}；{len(issues)} 条审核提示）"
+                f"第 {index + 1}/{total} 段整理完成，"
+                f"生成 {len(created_titles)} 个知识点："
+                f"{' / '.join(created_titles[:3]) or '无有效知识点'}"
+                f"（{first_type_name or first_suggested_name or '类型待确认'}，"
+                f"{timing}）"
             )
             await _update_job(
                 state["job_id"],
@@ -500,11 +646,10 @@ async def review_node(state: IngestState) -> IngestState:
                 {
                     "index": count,
                     "total": total,
-                    "title": title,
-                    "tags": tags,
-                    "type_name": type_name,
-                    "suggested_type_name": suggested_name,
-                    "issues": len(issues),
+                    "titles": created_titles,
+                    "point_count": len(created_titles),
+                    "type_name": first_type_name,
+                    "suggested_type_name": first_suggested_name,
                     "cached": cached,
                     "elapsed_seconds": round(elapsed, 2),
                     "usage": usage,
@@ -536,7 +681,7 @@ async def finish_node(state: IngestState) -> IngestState:
                 user_id=state["user_id"],
                 kind="knowledge_review",
                 title="知识审核已完成",
-                message=f"生成了 {job.draft_count} 个知识片段，请审核后入库。",
+                message=f"生成了 {job.draft_count} 个知识点，请审核后入库。",
                 related_id=job.id,
             )
         )
@@ -549,7 +694,10 @@ async def finish_node(state: IngestState) -> IngestState:
             "draft_count": state.get("draft_count", 0),
             "progress": 100,
             "stage": "pending_review",
-            "message": f"已生成 {state.get('draft_count', 0)} 个知识草稿，等待你整批审核",
+            "message": (
+                f"已生成 {state.get('draft_count', 0)} 个知识点草稿，"
+                "等待你整批审核"
+            ),
         },
     )
     return state
@@ -557,11 +705,13 @@ async def finish_node(state: IngestState) -> IngestState:
 
 builder = StateGraph(IngestState)
 builder.add_node("extract", extract_node)
+builder.add_node("plan_chunks", plan_chunks_node)
 builder.add_node("chunk", chunk_node)
 builder.add_node("review", review_node)
 builder.add_node("finish", finish_node)
 builder.add_edge(START, "extract")
-builder.add_edge("extract", "chunk")
+builder.add_edge("extract", "plan_chunks")
+builder.add_edge("plan_chunks", "chunk")
 builder.add_edge("chunk", "review")
 builder.add_edge("review", "finish")
 builder.add_edge("finish", END)

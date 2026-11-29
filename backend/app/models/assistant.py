@@ -45,6 +45,7 @@ class ChatMessage(Base):
     )
     role: Mapped[str] = mapped_column(String(20))
     content: Mapped[str] = mapped_column(LONGTEXT)
+    source_text: Mapped[str | None] = mapped_column(LONGTEXT, nullable=True)
     citations: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     extra: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(

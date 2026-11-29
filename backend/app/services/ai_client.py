@@ -107,6 +107,7 @@ async def _chat_completion(
     *,
     temperature: float,
     usage: dict[str, int] | None = None,
+    max_tokens: int | None = None,
 ) -> tuple[str, str | None]:
     response = await get_client().post(
         _endpoint("chat/completions"),
@@ -115,7 +116,7 @@ async def _chat_completion(
             "model": settings.OPENAI_MODEL,
             "messages": messages,
             "temperature": temperature,
-            "max_tokens": settings.AI_REVIEW_MAX_TOKENS,
+            "max_tokens": max_tokens or settings.AI_REVIEW_MAX_TOKENS,
         },
     )
     response.raise_for_status()
@@ -130,6 +131,7 @@ async def chat_json(
     user: str,
     *,
     usage: dict[str, int] | None = None,
+    max_tokens: int | None = None,
 ) -> dict[str, Any]:
     messages = [
         {"role": "system", "content": system},
@@ -139,6 +141,7 @@ async def chat_json(
         messages,
         temperature=0.2,
         usage=usage,
+        max_tokens=max_tokens,
     )
     try:
         return parse_json_object(content)
@@ -176,6 +179,7 @@ async def chat_json(
             repair_messages,
             temperature=0,
             usage=usage,
+            max_tokens=max_tokens,
         )
         try:
             return parse_json_object(repaired)

@@ -146,6 +146,40 @@ export async function deleteReviewDraft(
   return data
 }
 
+export async function deleteReviewDrafts(
+  jobId: number,
+  knowledgeIds: number[],
+): Promise<IngestJob> {
+  const { data } = await apiClient.post<IngestJob>(
+    `/knowledge/jobs/${jobId}/drafts/delete`,
+    { knowledge_ids: knowledgeIds },
+  )
+  return data
+}
+
+export async function setReviewDraftsType(
+  jobId: number,
+  knowledgeIds: number[],
+  typeId: number | null,
+): Promise<KnowledgeItem[]> {
+  const { data } = await apiClient.patch<KnowledgeItem[]>(
+    `/knowledge/jobs/${jobId}/drafts/type`,
+    { knowledge_ids: knowledgeIds, type_id: typeId },
+  )
+  return data
+}
+
+export async function approveReviewDrafts(
+  jobId: number,
+  knowledgeIds: number[],
+): Promise<IngestJob> {
+  const { data } = await apiClient.post<IngestJob>(
+    `/knowledge/jobs/${jobId}/approve-selected`,
+    { knowledge_ids: knowledgeIds },
+  )
+  return data
+}
+
 export async function listKnowledge(params: KnowledgeListParams = {}): Promise<KnowledgeList> {
   const { data } = await apiClient.get<KnowledgeList>('/knowledge', { params })
   return data
@@ -180,6 +214,18 @@ export async function updateKnowledge(
 
 export async function deleteKnowledge(knowledgeId: number): Promise<void> {
   await apiClient.delete(`/knowledge/${knowledgeId}`)
+}
+
+export async function batchUpdateKnowledge(payload: {
+  knowledge_ids: number[]
+  action: 'set_type' | 'delete'
+  type_id?: number | null
+}): Promise<number> {
+  const { data } = await apiClient.post<{ updated: number }>(
+    '/knowledge/batch',
+    payload,
+  )
+  return data.updated
 }
 
 export async function deleteKnowledgeQueryLink(linkId: number): Promise<void> {

@@ -14,7 +14,7 @@ from fastapi import (
     UploadFile,
     status,
 )
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
@@ -29,15 +29,18 @@ from app.models.knowledge import (
     KnowledgeQueryLink,
     KnowledgeTag,
     KnowledgeType,
+    Notification,
 )
 from app.models.assistant import AgentAction
 from app.models.users import User, utc_now
 from app.schemas.knowledge import (
     DashboardOut,
+    BatchResultOut,
     IngestJobOut,
     IngestJobEventOut,
     JobDetailOut,
     KnowledgeListOut,
+    KnowledgeBatchInput,
     KnowledgeOut,
     KnowledgeQueryLinkOut,
     KnowledgeTypeCreate,
@@ -45,6 +48,8 @@ from app.schemas.knowledge import (
     KnowledgeTypeUpdate,
     KnowledgeUpdate,
     RevisionRequest,
+    ReviewDraftIdsInput,
+    ReviewDraftTypeInput,
     TextIngestInput,
     TypeMergeInput,
     TypeDeleteImpactOut,
@@ -90,6 +95,72 @@ async def _owned_job(db: AsyncSession, job_id: int, user_id: int) -> IngestJob:
     if not job or job.user_id != user_id:
         raise HTTPException(status_code=404, detail="入库任务不存在")
     return job
+
+
+def _pending_drafts_exist():
+    return exists(
+        select(KnowledgeItem.id).where(
+            KnowledgeItem.source_job_id == IngestJob.id,
+            KnowledgeItem.user_id == IngestJob.user_id,
+            KnowledgeItem.status == "pending_review",
+            KnowledgeItem.deleted_at.is_(None),
+        )
+    )
+
+
+async def _review_draft_count(
+    db: AsyncSession,
+    user_id: int,
+    job_id: int,
+) -> int:
+    return int(
+        await db.scalar(
+            select(func.count())
+            .select_from(KnowledgeItem)
+            .where(
+                KnowledgeItem.user_id == user_id,
+                KnowledgeItem.source_job_id == job_id,
+                KnowledgeItem.status == "pending_review",
+                KnowledgeItem.deleted_at.is_(None),
+            )
+        )
+        or 0
+    )
+
+
+async def _settle_review_job(
+    db: AsyncSession,
+    job: IngestJob,
+    user_id: int,
+) -> int:
+    await db.flush()
+    remaining = await _review_draft_count(db, user_id, job.id)
+    job.draft_count = remaining
+    if remaining:
+        job.status = "pending_review"
+        job.stage = "pending_review"
+        job.progress = 100
+        return remaining
+
+    job.status = "completed"
+    job.stage = "completed"
+    job.progress = 100
+    job.completed_at = utc_now()
+    notifications = list(
+        (
+            await db.scalars(
+                select(Notification).where(
+                    Notification.user_id == user_id,
+                    Notification.related_id == job.id,
+                    Notification.kind == "knowledge_review",
+                    Notification.is_read.is_(False),
+                )
+            )
+        ).all()
+    )
+    for notification in notifications:
+        notification.is_read = True
+    return 0
 
 
 def _clean_strings(values: list[str], limit: int) -> list[str]:
@@ -600,6 +671,7 @@ async def dashboard(
                 .where(
                     IngestJob.user_id == user.id,
                     IngestJob.status == "pending_review",
+                    _pending_drafts_exist(),
                 )
                 .order_by(IngestJob.created_at.desc())
                 .limit(10)
@@ -658,12 +730,18 @@ async def list_ingest_jobs(
     statement = select(IngestJob).where(IngestJob.user_id == user.id)
     if active_only:
         statement = statement.where(
-            IngestJob.status.in_(
-                ["queued", "processing", "revising", "pending_review"]
+            or_(
+                IngestJob.status.in_(["queued", "processing", "revising"]),
+                and_(
+                    IngestJob.status == "pending_review",
+                    _pending_drafts_exist(),
+                ),
             )
         )
     if status_filter:
         statement = statement.where(IngestJob.status == status_filter)
+        if status_filter == "pending_review":
+            statement = statement.where(_pending_drafts_exist())
     return list(
         (
             await db.scalars(
@@ -694,6 +772,10 @@ async def get_job_detail(
             )
         ).all()
     )
+    if job.status == "pending_review" and not drafts:
+        await _settle_review_job(db, job, user.id)
+        await db.commit()
+        await db.refresh(job)
     events = list(
         (
             await db.scalars(
@@ -729,28 +811,129 @@ async def delete_review_draft(
         raise HTTPException(status_code=404, detail="待审核条目不存在")
 
     item.deleted_at = utc_now()
-    await db.flush()
-    remaining = int(
-        await db.scalar(
-            select(func.count())
-            .select_from(KnowledgeItem)
-            .where(
-                KnowledgeItem.user_id == user.id,
-                KnowledgeItem.source_job_id == job.id,
-                KnowledgeItem.status == "pending_review",
-                KnowledgeItem.deleted_at.is_(None),
-            )
-        )
-        or 0
-    )
-    job.draft_count = remaining
-    if remaining == 0:
-        job.status = "completed"
-        job.stage = "completed"
-        job.progress = 100
-        job.completed_at = utc_now()
+    await _settle_review_job(db, job, user.id)
     await db.commit()
     await db.refresh(job)
+    return job
+
+
+@router.post("/jobs/{job_id}/drafts/delete", response_model=IngestJobOut)
+async def delete_review_drafts(
+    job_id: int,
+    payload: ReviewDraftIdsInput,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> IngestJob:
+    job = await _owned_job(db, job_id, user.id)
+    if job.status != "pending_review":
+        raise HTTPException(status_code=409, detail="当前批次不在待审核状态")
+    knowledge_ids = set(payload.knowledge_ids)
+    drafts = list(
+        (
+            await db.scalars(
+                select(KnowledgeItem).where(
+                    KnowledgeItem.user_id == user.id,
+                    KnowledgeItem.source_job_id == job.id,
+                    KnowledgeItem.id.in_(knowledge_ids),
+                    KnowledgeItem.status == "pending_review",
+                    KnowledgeItem.deleted_at.is_(None),
+                )
+            )
+        ).all()
+    )
+    if not drafts:
+        raise HTTPException(status_code=404, detail="待审核条目不存在")
+
+    deleted_at = utc_now()
+    for draft in drafts:
+        draft.deleted_at = deleted_at
+    await _settle_review_job(db, job, user.id)
+    await db.commit()
+    await db.refresh(job)
+    return job
+
+
+@router.patch(
+    "/jobs/{job_id}/drafts/type",
+    response_model=list[KnowledgeOut],
+)
+async def set_review_drafts_type(
+    job_id: int,
+    payload: ReviewDraftTypeInput,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[KnowledgeOut]:
+    job = await _owned_job(db, job_id, user.id)
+    if job.status != "pending_review":
+        raise HTTPException(status_code=409, detail="当前批次不在待审核状态")
+    await _type_for_user(db, payload.type_id, user.id)
+    drafts = list(
+        (
+            await db.scalars(
+                select(KnowledgeItem).where(
+                    KnowledgeItem.user_id == user.id,
+                    KnowledgeItem.source_job_id == job.id,
+                    KnowledgeItem.id.in_(set(payload.knowledge_ids)),
+                    KnowledgeItem.status == "pending_review",
+                    KnowledgeItem.deleted_at.is_(None),
+                )
+            )
+        ).all()
+    )
+    if not drafts:
+        raise HTTPException(status_code=404, detail="待审核条目不存在")
+
+    for draft in drafts:
+        draft.type_id = payload.type_id
+        draft.suggested_type_name = None
+        draft.type_confidence = None
+        draft.type_reason = None
+    await db.commit()
+    return await _knowledge_outputs(db, drafts)
+
+
+@router.post("/jobs/{job_id}/approve-selected", response_model=IngestJobOut)
+async def approve_review_drafts(
+    job_id: int,
+    payload: ReviewDraftIdsInput,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> IngestJob:
+    job = await _owned_job(db, job_id, user.id)
+    if job.status != "pending_review":
+        raise HTTPException(status_code=409, detail="当前批次不在待审核状态")
+    drafts = list(
+        (
+            await db.scalars(
+                select(KnowledgeItem).where(
+                    KnowledgeItem.user_id == user.id,
+                    KnowledgeItem.source_job_id == job.id,
+                    KnowledgeItem.id.in_(set(payload.knowledge_ids)),
+                    KnowledgeItem.status == "pending_review",
+                    KnowledgeItem.deleted_at.is_(None),
+                )
+            )
+        ).all()
+    )
+    if not drafts:
+        raise HTTPException(status_code=404, detail="待审核条目不存在")
+
+    for item in drafts:
+        if item.type_id is None and item.suggested_type_name:
+            kind = await ensure_type(
+                db,
+                user.id,
+                item.suggested_type_name,
+                description=item.type_reason,
+                created_by_ai=True,
+            )
+            if kind:
+                item.type_id = kind.id
+        item.status = "approved"
+    await _settle_review_job(db, job, user.id)
+    await db.commit()
+    await db.refresh(job)
+    start_background(embed_knowledge_items([item.id for item in drafts], user.id))
     return job
 
 
@@ -819,10 +1002,7 @@ async def approve_job(
             if kind:
                 item.type_id = kind.id
         item.status = "approved"
-    job.status = "completed"
-    job.stage = "completed"
-    job.progress = 100
-    job.completed_at = utc_now()
+    await _settle_review_job(db, job, user.id)
     await db.commit()
     await db.refresh(job)
     start_background(embed_knowledge_items([item.id for item in drafts], user.id))
@@ -913,6 +1093,43 @@ async def list_knowledge(
         offset=offset,
         limit=limit,
     )
+
+
+@router.post("/batch", response_model=BatchResultOut)
+async def batch_update_knowledge(
+    payload: KnowledgeBatchInput,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> BatchResultOut:
+    if payload.action == "set_type":
+        await _type_for_user(db, payload.type_id, user.id)
+    items = list(
+        (
+            await db.scalars(
+                select(KnowledgeItem).where(
+                    KnowledgeItem.user_id == user.id,
+                    KnowledgeItem.id.in_(set(payload.knowledge_ids)),
+                    KnowledgeItem.status == "approved",
+                    KnowledgeItem.deleted_at.is_(None),
+                )
+            )
+        ).all()
+    )
+    if not items:
+        raise HTTPException(status_code=404, detail="知识条目不存在")
+
+    if payload.action == "delete":
+        deleted_at = utc_now()
+        for item in items:
+            item.deleted_at = deleted_at
+    else:
+        for item in items:
+            item.type_id = payload.type_id
+            item.suggested_type_name = None
+            item.type_confidence = None
+            item.type_reason = None
+    await db.commit()
+    return BatchResultOut(updated=len(items))
 
 
 @router.get("/{knowledge_id}", response_model=KnowledgeOut)
