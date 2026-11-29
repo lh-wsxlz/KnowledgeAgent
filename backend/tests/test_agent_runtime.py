@@ -54,6 +54,23 @@ class AgentRuntimeTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIsNone(result["type_id"])
         self.assertEqual(result["suggested_name"], "MySQL 索引")
+        self.assertEqual(result["confidence"], 0.8)
+
+    async def test_missing_type_confidence_stays_unknown(self) -> None:
+        result = await _resolve_type_action(
+            1,
+            {"action": "create", "name": "MySQL 索引"},
+        )
+
+        self.assertIsNone(result["confidence"])
+
+    async def test_zero_type_confidence_is_treated_as_unknown(self) -> None:
+        result = await _resolve_type_action(
+            1,
+            {"action": "create", "name": "MySQL 索引", "confidence": 0},
+        )
+
+        self.assertIsNone(result["confidence"])
 
 
 if __name__ == "__main__":

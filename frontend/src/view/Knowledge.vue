@@ -147,6 +147,12 @@ function listText(values: string[]): string {
   return values.join('\n')
 }
 
+function confidenceText(value: number | null | undefined): string {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? `置信度 ${Math.round(value * 100)}%`
+    : ''
+}
+
 async function loadMeta() {
   types.value = await listKnowledgeTypes()
 }
@@ -954,8 +960,8 @@ onBeforeUnmount(closeJobSource)
               class="type-suggestion"
             >
               建议类型：{{ draft.suggested_type_name }}
-              <span v-if="draft.type_confidence !== null">
-                置信度 {{ Math.round((draft.type_confidence || 0) * 100) }}%
+              <span v-if="confidenceText(draft.type_confidence)">
+                {{ confidenceText(draft.type_confidence) }}
               </span>
               <small v-if="draft.type_reason">{{ draft.type_reason }}</small>
             </div>

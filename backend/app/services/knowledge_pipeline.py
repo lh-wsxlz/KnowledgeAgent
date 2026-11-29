@@ -314,13 +314,23 @@ def _usage_text(usage: dict[str, int]) -> str:
     )
 
 
+def _normalize_confidence(value: object) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        confidence = float(value)
+    except (TypeError, ValueError):
+        return None
+    return confidence if 0 < confidence <= 1 else None
+
+
 async def _resolve_type_action(
     user_id: int,
     action: object,
 ) -> dict:
     decision = action if isinstance(action, dict) else {}
     action_name = str(decision.get("action") or "")
-    confidence = float(decision.get("confidence") or 0.0)
+    confidence = _normalize_confidence(decision.get("confidence"))
     reason = str(decision.get("reason") or "")[:500]
     if action_name == "assign":
         try:
@@ -421,7 +431,8 @@ async def _review_chunk(
                     '"summary":"可选短摘要","issues":[{"kind":"错误/建议",'
                     '"message":"说明"}],"type_action":{"action":'
                     '"assign|create","type_id":null或整数,"name":"新类型名",'
-                    '"description":"可选说明"}}]}。'
+                    '"description":"可选说明","confidence":0到1,'
+                    '"reason":"简短分类依据"}}]}。'
                     "points 最多 8 条，通常优先 1-4 条；"
                     "不要为了增加条目而把一句话单独成点，也不要重复内容。"
                     "type_action 基于给定的扁平类型：能匹配就 assign；"
