@@ -46,8 +46,8 @@ async function submit() {
 <template>
   <section class="auth-page">
     <div class="auth-card">
-      <div class="auth-mark">PK</div>
-      <p class="eyebrow">Personal Knowledge</p>
+      <div class="auth-mark">知</div>
+      <p class="eyebrow">个人知识库</p>
       <h1>欢迎回来</h1>
       <p class="auth-description">登录后继续管理你的个人知识空间。</p>
 

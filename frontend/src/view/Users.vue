@@ -37,6 +37,24 @@ const editingSelf = computed(() => editingId.value === auth.user?.id)
 const hasPrevious = computed(() => offset.value > 0)
 const hasNext = computed(() => users.value.length === limit)
 
+function jobStageLabel(stage: string) {
+  return (
+    {
+      queued: '排队中',
+      processing: '处理中',
+      extracting: '提取文本',
+      planning_chunks: '规划切块',
+      chunked: '切块完成',
+      reviewing: 'AI 审核中',
+      pending_review: '等待审核',
+      revising: 'AI 修改中',
+      completed: '已完成',
+      failed: '失败',
+      rejected: '已拒绝',
+    }[stage] || stage
+  )
+}
+
 function resetForm() {
   editingId.value = null
   form.email = ''
@@ -177,7 +195,7 @@ onMounted(() => {
   <section class="users-page">
     <header class="page-heading">
       <div>
-        <p class="eyebrow">Administration</p>
+        <p class="eyebrow">管理概览</p>
         <h1>用户管理</h1>
         <p class="page-description">
           创建账号、调整权限，并管理用户当前是否可以使用系统。
@@ -213,7 +231,7 @@ onMounted(() => {
       <form class="panel user-form" @submit.prevent="submit">
         <div class="panel-heading">
           <div>
-            <p class="eyebrow">{{ isEditing ? 'Edit user' : 'New user' }}</p>
+            <p class="eyebrow">{{ isEditing ? '编辑用户' : '新建用户' }}</p>
             <h2>{{ isEditing ? '编辑用户' : '创建用户' }}</h2>
           </div>
           <button
@@ -300,7 +318,7 @@ onMounted(() => {
       <div class="panel table-panel">
         <div class="panel-heading">
           <div>
-            <p class="eyebrow">Directory</p>
+            <p class="eyebrow">用户列表</p>
             <h2>用户列表</h2>
           </div>
           <span class="record-count">{{ users.length }} 条</span>
@@ -392,7 +410,7 @@ onMounted(() => {
     <div v-if="recentJobs.length" class="panel recent-jobs">
       <div class="panel-heading">
         <div>
-          <p class="eyebrow">Task monitor</p>
+          <p class="eyebrow">任务监控</p>
           <h2>最近入库任务</h2>
         </div>
       </div>
@@ -400,7 +418,7 @@ onMounted(() => {
         <div v-for="job in recentJobs" :key="job.id">
           <span>#{{ job.id }} · 用户 {{ job.user_id }}</span>
           <strong>{{ job.original_name || '粘贴文本' }}</strong>
-          <span>{{ job.stage }} · {{ job.progress }}%</span>
+          <span>{{ jobStageLabel(job.stage) }} · {{ job.progress }}%</span>
         </div>
       </div>
     </div>
@@ -459,7 +477,7 @@ onMounted(() => {
   gap: 8px;
   padding: 18px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--surface);
 }
 
@@ -503,7 +521,7 @@ onMounted(() => {
 .panel {
   padding: 24px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   box-shadow: var(--shadow-soft);
 }
@@ -537,7 +555,7 @@ onMounted(() => {
   gap: 11px;
   padding: 13px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 2px;
   background: #fffdf9;
 }
 

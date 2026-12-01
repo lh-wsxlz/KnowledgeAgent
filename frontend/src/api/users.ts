@@ -13,11 +13,6 @@ export async function listUsers(
   return data
 }
 
-export async function getUser(userId: number): Promise<User> {
-  const { data } = await apiClient.get<User>(`/users/${userId}`)
-  return data
-}
-
 export async function createUser(
   payload: AdminUserCreateInput,
 ): Promise<User> {

@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, type RouteLocationRaw } from 'vue-router'
 
+import QuizModal from '@/components/QuizModal.vue'
 import {
   ApiError,
   answerQuizQuestion,
@@ -145,7 +146,7 @@ async function loadPendingActions() {
   try {
     pendingActions.value = await listPendingAgentActions()
   } catch (error) {
-    errorMessage.value = errorText(error, 'Agent 待确认动作加载失败')
+    errorMessage.value = errorText(error, '待确认操作加载失败')
   }
 }
 
@@ -189,7 +190,7 @@ async function sendAgent() {
   const temporaryAssistant: ChatMessage = {
     id: -Date.now() - 1,
     role: 'assistant',
-    content: 'Agent 正在理解请求并选择工具…',
+    content: '助手正在理解请求并选择工具…',
     citations: null,
     extra: null,
     created_at: new Date().toISOString(),
@@ -203,7 +204,7 @@ async function sendAgent() {
     await loadPendingActions()
     await scrollToBottom()
   } catch (error) {
-    errorMessage.value = errorText(error, 'Agent 操作失败')
+    errorMessage.value = errorText(error, '助手操作失败')
     if (activeSession.value) {
       try {
         messages.value = (await getChatSession(activeSession.value.id)).messages
@@ -302,7 +303,7 @@ async function confirmAction(message: ChatMessage) {
     notifyReviewStatusChanged(action.action_type)
     await loadPendingActions()
   } catch (error) {
-    errorMessage.value = errorText(error, '执行 Agent 动作失败')
+    errorMessage.value = errorText(error, '执行确认操作失败')
     if (activeSession.value) {
       messages.value = (await getChatSession(activeSession.value.id)).messages
     }
@@ -317,7 +318,7 @@ async function rejectAction(message: ChatMessage) {
     action.status = result.status
     await loadPendingActions()
   } catch (error) {
-    errorMessage.value = errorText(error, '取消 Agent 动作失败')
+    errorMessage.value = errorText(error, '取消确认操作失败')
     if (activeSession.value) {
       messages.value = (await getChatSession(activeSession.value.id)).messages
     }
@@ -335,7 +336,7 @@ async function confirmPendingAction(action: AgentAction) {
       messages.value = (await getChatSession(activeSession.value.id)).messages
     }
   } catch (error) {
-    errorMessage.value = errorText(error, '执行 Agent 动作失败')
+    errorMessage.value = errorText(error, '执行确认操作失败')
   }
 }
 
@@ -345,7 +346,7 @@ async function rejectPendingAction(action: AgentAction) {
     action.status = result.status
     await loadPendingActions()
   } catch (error) {
-    errorMessage.value = errorText(error, '取消 Agent 动作失败')
+    errorMessage.value = errorText(error, '取消确认操作失败')
   }
 }
 
@@ -497,7 +498,7 @@ watch(() => route.query.mode, handleRouteMode)
   <section class="assistant-page">
     <aside class="session-panel">
       <div>
-        <p class="eyebrow">Sessions</p>
+        <p class="eyebrow">会话列表</p>
         <h2>AI 助手</h2>
       </div>
       <button class="button button-primary button-small" @click="startSession(currentMode)">
@@ -505,7 +506,7 @@ watch(() => route.query.mode, handleRouteMode)
       </button>
       <div class="mode-tabs">
         <button :class="{ active: currentMode === 'agent' }" @click="switchMode('agent')">
-          Agent
+          智能助手
         </button>
         <button
           :class="{ active: currentMode === 'retrieval' }"
@@ -545,7 +546,7 @@ watch(() => route.query.mode, handleRouteMode)
             <span>
               {{
                 session.mode === 'agent'
-                  ? 'Agent'
+                  ? '助手'
                   : session.mode === 'retrieval'
                     ? '检索'
                     : '答题'
@@ -569,10 +570,10 @@ watch(() => route.query.mode, handleRouteMode)
           <p class="eyebrow">
             {{
               currentMode === 'agent'
-                ? 'Agent workspace'
+                ? '智能助手'
                 : currentMode === 'retrieval'
-                  ? 'Retrieval mode'
-                  : 'Quiz mode'
+                  ? '知识检索'
+                  : '提问练习'
             }}
           </p>
           <h1>{{ activeSession?.title || 'AI 助手' }}</h1>
@@ -586,7 +587,7 @@ watch(() => route.query.mode, handleRouteMode)
         <div v-else-if="messages.length === 0 && !question" class="chat-empty">
           {{
             currentMode === 'agent'
-              ? '直接告诉 Agent 要查、录入、整理或管理什么。'
+              ? '直接告诉助手要查询、录入、整理或管理什么。'
               : currentMode === 'retrieval'
                 ? '询问你的知识库，回答会尽量引用你的知识条目。'
                 : '开始一道新题，AI 会从你的知识库中选择内容。'
@@ -716,13 +717,13 @@ watch(() => route.query.mode, handleRouteMode)
           rows="2"
           :placeholder="
             currentMode === 'agent'
-              ? '告诉 Agent 你要做什么，例如：录入知识、查找相似内容、删除类型'
+              ? '告诉助手你要做什么，例如：录入知识、查找相似内容、删除类型'
               : '向你的知识库提问'
           "
           @keydown.enter.exact.prevent="sendMessage"
         ></textarea>
         <button class="button button-primary" :disabled="streaming || !input.trim()">
-          {{ streaming ? '处理中…' : currentMode === 'agent' ? '交给 Agent' : '发送' }}
+          {{ streaming ? '处理中…' : currentMode === 'agent' ? '交给助手' : '发送' }}
         </button>
       </form>
       <div v-else class="chat-composer quiz-composer">
@@ -733,23 +734,13 @@ watch(() => route.query.mode, handleRouteMode)
       </div>
     </main>
 
-    <div v-if="showMcqModal && question?.question_type === 'mcq'" class="modal-backdrop">
-      <section class="mcq-modal">
-        <p class="eyebrow">Multiple choice</p>
-        <h2>{{ question.question }}</h2>
-        <div class="option-list">
-          <button
-            v-for="option in question.options"
-            :key="option"
-            :disabled="answering"
-            @click="chooseOption(option)"
-          >
-            {{ option }}
-          </button>
-        </div>
-        <button class="text-button" @click="showMcqModal = false">暂时关闭</button>
-      </section>
-    </div>
+    <QuizModal
+      v-if="showMcqModal && question?.question_type === 'mcq'"
+      :question="question"
+      :answering="answering"
+      @choose="chooseOption"
+      @close="showMcqModal = false"
+    />
   </section>
 </template>
 
@@ -767,7 +758,7 @@ watch(() => route.query.mode, handleRouteMode)
 .session-panel,
 .chat-panel {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   box-shadow: var(--shadow-soft);
 }
@@ -812,7 +803,7 @@ watch(() => route.query.mode, handleRouteMode)
   gap: 8px;
   padding: 10px;
   border: 1px solid #e5d3a8;
-  border-radius: 6px;
+  border-radius: 2px;
   background: #fffaf0;
 }
 
@@ -968,7 +959,7 @@ watch(() => route.query.mode, handleRouteMode)
 .message-bubble {
   max-width: min(720px, 86%);
   padding: 12px 15px;
-  border-radius: 6px;
+  border-radius: 2px;
   font-size: 13px;
   line-height: 1.75;
   white-space: pre-wrap;
@@ -1011,7 +1002,7 @@ watch(() => route.query.mode, handleRouteMode)
 
 .citations span {
   padding: 4px 7px;
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--accent-soft);
   color: var(--accent-strong);
   font-size: 10px;
@@ -1048,7 +1039,7 @@ watch(() => route.query.mode, handleRouteMode)
   width: min(760px, 94%);
   padding: 18px;
   border: 1px solid #b8d1c6;
-  border-radius: 8px;
+  border-radius: 3px;
   background: #fbfffc;
 }
 
@@ -1114,7 +1105,7 @@ watch(() => route.query.mode, handleRouteMode)
   gap: 7px;
   margin-top: 14px;
   padding: 13px;
-  border-radius: 6px;
+  border-radius: 2px;
   font-size: 12px;
 }
 
@@ -1153,51 +1144,6 @@ watch(() => route.query.mode, handleRouteMode)
   justify-content: space-between;
   color: var(--muted);
   font-size: 12px;
-}
-
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  padding: 20px;
-  place-items: center;
-  background: rgb(20 31 27 / 48%);
-  backdrop-filter: blur(6px);
-}
-
-.mcq-modal {
-  width: min(680px, 100%);
-  padding: 28px;
-  border-radius: 8px;
-  background: var(--surface);
-  box-shadow: 0 30px 90px rgb(14 31 24 / 28%);
-}
-
-.mcq-modal h2 {
-  margin: 8px 0 22px;
-  font-size: 24px;
-  line-height: 1.55;
-}
-
-.option-list {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 18px;
-}
-
-.option-list button {
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #fff;
-  color: var(--ink);
-  text-align: left;
-}
-
-.option-list button:hover {
-  border-color: #8bb5a4;
-  background: var(--accent-soft);
 }
 
 @media (max-width: 860px) {

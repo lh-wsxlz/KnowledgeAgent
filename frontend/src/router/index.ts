@@ -24,6 +24,12 @@ const router = createRouter({
       meta: { guestOnly: true },
     },
     {
+      path: '/ingest',
+      name: 'ingest',
+      component: () => import('@/view/Ingest.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/users',
       name: 'users',
       component: () => import('@/view/Users.vue'),

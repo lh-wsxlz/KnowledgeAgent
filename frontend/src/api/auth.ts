@@ -11,11 +11,6 @@ export async function login(payload: LoginInput): Promise<User> {
   return data
 }
 
-export async function refreshSession(): Promise<User> {
-  const { data } = await apiClient.post<User>('/auth/refresh')
-  return data
-}
-
 export async function logout(): Promise<void> {
   await apiClient.post('/auth/logout')
 }

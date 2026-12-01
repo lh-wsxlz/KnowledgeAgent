@@ -43,10 +43,6 @@ export async function updateKnowledgeType(
   return data
 }
 
-export async function deleteKnowledgeType(id: number): Promise<void> {
-  await apiClient.delete(`/knowledge/types/${id}`)
-}
-
 export async function getKnowledgeTypeDeleteImpact(
   id: number,
 ): Promise<KnowledgeTypeDeleteImpact> {

@@ -1,6 +1,5 @@
 import hashlib
 import json
-import math
 import random
 import re
 from collections.abc import AsyncIterator
@@ -25,10 +24,8 @@ from app.models.assistant import (
 )
 from app.models.knowledge import (
     IngestJob,
-    KnowledgeEntryTag,
     KnowledgeItem,
     KnowledgeQueryLink,
-    KnowledgeTag,
     KnowledgeType,
 )
 from app.models.users import User, utc_now
@@ -48,6 +45,10 @@ from app.schemas.assistant import (
     WrongQuestionUpdate,
 )
 from app.services.ai_client import chat_json, chat_text, embed_texts, stream_chat
+from app.services.retrieval import (
+    cosine_similarity,
+    load_entry_search_text_map,
+)
 
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
@@ -62,55 +63,6 @@ async def _owned_session(
     if not session or session.user_id != user_id or session.deleted_at is not None:
         raise HTTPException(status_code=404, detail="会话不存在")
     return session
-
-
-def _cosine(left: list[float], right: list[float]) -> float:
-    numerator = sum(a * b for a, b in zip(left, right, strict=False))
-    left_norm = math.sqrt(sum(value * value for value in left))
-    right_norm = math.sqrt(sum(value * value for value in right))
-    if not left_norm or not right_norm:
-        return 0.0
-    return numerator / (left_norm * right_norm)
-
-
-async def _entry_text_map(item_ids: list[int]) -> dict[int, str]:
-    if not item_ids:
-        return {}
-    async with async_session() as db:
-        items = list(
-            (
-                await db.scalars(
-                    select(KnowledgeItem).where(KnowledgeItem.id.in_(item_ids))
-                )
-            ).all()
-        )
-        query_links = list(
-            (
-                await db.scalars(
-                    select(KnowledgeQueryLink).where(
-                        KnowledgeQueryLink.entry_id.in_(item_ids)
-                    )
-                )
-            ).all()
-        )
-        tags = list(
-            (
-                await db.execute(
-                    select(KnowledgeEntryTag.entry_id, KnowledgeTag.name)
-                    .join(KnowledgeTag, KnowledgeTag.id == KnowledgeEntryTag.tag_id)
-                    .where(KnowledgeEntryTag.entry_id.in_(item_ids))
-                )
-            ).all()
-        )
-    result = {
-        item.id: "\n".join([item.title or "", item.content])
-        for item in items
-    }
-    for link in query_links:
-        result[link.entry_id] += f"\n{link.question_text}"
-    for entry_id, tag_name in tags:
-        result[entry_id] += f"\n{tag_name}"
-    return result
 
 
 async def _record_query_links(
@@ -708,7 +660,7 @@ async def _retrieve_knowledge(
         query_vector = (await embed_texts([query]))[0]
         ranked = sorted(
             (
-                (_cosine(query_vector, item.embedding or []), item)
+                (cosine_similarity(query_vector, item.embedding or []), item)
                 for item in items
                 if item.embedding
             ),
@@ -720,7 +672,7 @@ async def _retrieve_knowledge(
     except Exception:
         pass
 
-    text_map = await _entry_text_map([item.id for item in items])
+    text_map = await load_entry_search_text_map([item.id for item in items])
     terms = set(query.lower())
     return sorted(
         items,
@@ -735,7 +687,7 @@ async def _retrieve_knowledge(
 async def _knowledge_context(items: list[KnowledgeItem]) -> str:
     if not items:
         return "用户知识库中没有检索到相关内容。"
-    text_map = await _entry_text_map([item.id for item in items])
+    text_map = await load_entry_search_text_map([item.id for item in items])
     return "\n\n".join(
         f"[知识#{item.id}] {text_map.get(item.id, item.content)}"
         for item in items
@@ -802,7 +754,7 @@ async def _chat_messages(
         user_content,
         limit=8 if wants_similar else 4,
     )
-    text_map = await _entry_text_map([item.id for item in items])
+    text_map = await load_entry_search_text_map([item.id for item in items])
     citations = [
         {
             "id": item.id,
@@ -1303,7 +1255,9 @@ async def _generate_question(user_id: int, session_id: int) -> QuizQuestion:
         raise HTTPException(status_code=409, detail="知识库为空，无法生成题目")
 
     question_type = random.choice(["mcq", "fill_blank", "short_answer"])
-    source_text = await _entry_text_map([source.id for source in sources])
+    source_text = await load_entry_search_text_map(
+        [source.id for source in sources]
+    )
     generated = await chat_json(
         system=(
             "你是出题助手。根据给定知识生成一道题，只返回 JSON："

@@ -22,7 +22,18 @@ async function load() {
 }
 
 function openBatch(job: IngestJob) {
-  void router.push({ name: 'knowledge', query: { reviewJob: String(job.id) } })
+  void router.push({ name: 'ingest', query: { reviewJob: String(job.id) } })
+}
+
+function stageLabel(stage: string) {
+  return (
+    {
+      pending_review: '等待审核',
+      reviewing: '审核中',
+      queued_for_revision: '等待 AI 修改',
+      ai_revision: 'AI 修改中',
+    }[stage] || stage
+  )
 }
 
 onMounted(load)
@@ -32,7 +43,6 @@ onMounted(load)
   <section class="review-page">
     <header class="page-heading">
       <div>
-        <p class="eyebrow">Review queue</p>
         <h1>待审核</h1>
         <p>AI 已经整理完成的知识草稿，需要确认后才会进入知识库。</p>
       </div>
@@ -53,9 +63,9 @@ onMounted(load)
         class="review-card"
         @click="openBatch(job)"
       >
-        <span class="eyebrow">Batch #{{ job.id }}</span>
+        <span class="eyebrow">批次 #{{ job.id }}</span>
         <strong>{{ job.original_name || '直接输入的知识' }}</strong>
-        <span>{{ job.draft_count }} 个草稿 · {{ job.stage }}</span>
+        <span>{{ job.draft_count }} 个草稿 · {{ stageLabel(job.stage) }}</span>
         <time>{{ new Date(job.created_at).toLocaleString('zh-CN') }}</time>
         <span class="enter">进入整批审核 →</span>
       </button>
@@ -100,7 +110,7 @@ onMounted(load)
   gap: 9px;
   padding: 22px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   color: var(--ink);
   text-align: left;
@@ -133,7 +143,7 @@ onMounted(load)
   min-height: 340px;
   place-items: center;
   border: 1px dashed var(--line);
-  border-radius: 8px;
+  border-radius: 3px;
   color: var(--muted);
 }
 

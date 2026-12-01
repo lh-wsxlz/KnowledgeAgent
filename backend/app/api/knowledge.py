@@ -1,5 +1,4 @@
 import json
-import math
 import uuid
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
@@ -65,6 +64,10 @@ from app.services.knowledge_pipeline import (
     run_ingest_job,
     run_revision_job,
     start_background,
+)
+from app.services.retrieval import (
+    build_entry_search_text_map,
+    cosine_similarity,
 )
 from app.services.taxonomy import (
     ensure_type,
@@ -270,42 +273,6 @@ async def _knowledge_outputs(
     ]
 
 
-async def _entry_search_text_map(
-    db: AsyncSession,
-    items: list[KnowledgeItem],
-) -> dict[int, str]:
-    if not items:
-        return {}
-    item_ids = [item.id for item in items]
-    query_links = list(
-        (
-            await db.scalars(
-                select(KnowledgeQueryLink).where(
-                    KnowledgeQueryLink.entry_id.in_(item_ids)
-                )
-            )
-        ).all()
-    )
-    tags = list(
-        (
-            await db.execute(
-                select(KnowledgeEntryTag.entry_id, KnowledgeTag.name)
-                .join(KnowledgeTag, KnowledgeTag.id == KnowledgeEntryTag.tag_id)
-                .where(KnowledgeEntryTag.entry_id.in_(item_ids))
-            )
-        ).all()
-    )
-    result = {
-        item.id: "\n".join([item.title or "", item.content])
-        for item in items
-    }
-    for link in query_links:
-        result[link.entry_id] += f"\n{link.question_text}"
-    for entry_id, tag_name in tags:
-        result[entry_id] += f"\n{tag_name}"
-    return result
-
-
 @router.get("/types", response_model=list[KnowledgeTypeOut])
 async def list_types(
     user: User = Depends(get_current_user),
@@ -382,23 +349,6 @@ async def update_type(
     await db.commit()
     await db.refresh(kind)
     return kind
-
-
-@router.delete("/types/{type_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_type(
-    type_id: int,
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> None:
-    kind = await _type_for_user(db, type_id, user.id)
-    if not kind:
-        raise HTTPException(status_code=404, detail="类型不存在")
-    if await db.scalar(
-        select(KnowledgeItem.id).where(KnowledgeItem.type_id == kind.id).limit(1)
-    ):
-        raise HTTPException(status_code=409, detail="该类型仍有关联知识")
-    await db.delete(kind)
-    await db.commit()
 
 
 @router.get("/types/{type_id}/delete-impact", response_model=TypeDeleteImpactOut)
@@ -1211,15 +1161,6 @@ async def delete_knowledge(
     await db.commit()
 
 
-def _cosine(left: list[float], right: list[float]) -> float:
-    numerator = sum(a * b for a, b in zip(left, right, strict=False))
-    left_norm = math.sqrt(sum(value * value for value in left))
-    right_norm = math.sqrt(sum(value * value for value in right))
-    if not left_norm or not right_norm:
-        return 0.0
-    return numerator / (left_norm * right_norm)
-
-
 @router.get("/{knowledge_id}/related", response_model=list[KnowledgeOut])
 async def related_knowledge(
     knowledge_id: int,
@@ -1244,7 +1185,7 @@ async def related_knowledge(
     if source.embedding:
         ranked = sorted(
             (
-                (_cosine(source.embedding, item.embedding or []), item)
+                (cosine_similarity(source.embedding, item.embedding or []), item)
                 for item in candidates
                 if item.embedding
             ),
@@ -1254,7 +1195,7 @@ async def related_knowledge(
         related_items = [item for _, item in ranked[:5]]
         return await _knowledge_outputs(db, related_items)
 
-    text_map = await _entry_search_text_map(db, [source, *candidates])
+    text_map = await build_entry_search_text_map(db, [source, *candidates])
     source_text = text_map[source.id]
     terms = set(source_text)
     if not candidates:

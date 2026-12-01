@@ -53,11 +53,11 @@ async function openNotification(notification: Notification) {
   }
   if (notification.related_id && notification.kind === 'knowledge_review') {
     await router.push({
-      name: 'knowledge',
+      name: 'ingest',
       query: { reviewJob: String(notification.related_id) },
     })
   } else if (notification.kind.startsWith('knowledge_')) {
-    await router.push({ name: 'knowledge' })
+    await router.push({ name: 'ingest' })
   } else if (notification.kind.startsWith('quiz')) {
     await router.push({ name: 'home', query: { mode: 'quiz' } })
   }
@@ -162,7 +162,7 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 2px;
   background: #fffdf8;
   box-shadow: 0 22px 60px rgb(31 46 41 / 16%);
 }
@@ -217,7 +217,7 @@ onBeforeUnmount(() => {
   gap: 5px;
   padding: 15px 16px;
   border: 1px solid #b9d5c9;
-  border-radius: 6px;
+  border-radius: 2px;
   background: #f6fcf8;
   color: var(--ink);
   text-align: left;

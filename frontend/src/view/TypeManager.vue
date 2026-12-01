@@ -149,7 +149,7 @@ onMounted(load)
   <section class="type-page">
     <header class="page-heading">
       <div>
-        <p class="eyebrow">Taxonomy</p>
+        <p class="eyebrow">知识分类</p>
         <h1>类型管理</h1>
         <p>类型保持单级并列；重复或命名不清时由 AI 提出建议。</p>
       </div>
@@ -204,7 +204,7 @@ onMounted(load)
 
     <div v-if="deleteTarget && deleteImpact" class="modal-backdrop">
       <section class="delete-modal">
-        <p class="eyebrow">Delete type</p>
+        <p class="eyebrow">删除类型</p>
         <h2>删除 {{ deleteImpact.name }}</h2>
         <p>
           关联知识 {{ deleteImpact.knowledge_count }} 条。知识不会删除，可以设为未分类或移动到其他类型。
@@ -278,7 +278,7 @@ onMounted(load)
 .panel {
   padding: 20px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   box-shadow: var(--shadow-soft);
 }
@@ -369,7 +369,7 @@ onMounted(load)
   width: min(520px, 100%);
   gap: 14px;
   padding: 26px;
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   box-shadow: 0 30px 90px rgb(14 31 24 / 25%);
 }

@@ -50,8 +50,8 @@ async function submit() {
 <template>
   <section class="auth-page">
     <div class="auth-card">
-      <div class="auth-mark">PK</div>
-      <p class="eyebrow">Create account</p>
+      <div class="auth-mark">知</div>
+      <p class="eyebrow">创建账号</p>
       <h1>开始记录</h1>
       <p class="auth-description">创建一个账号，建立属于你的知识空间。</p>
 

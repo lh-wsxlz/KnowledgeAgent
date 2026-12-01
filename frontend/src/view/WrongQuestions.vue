@@ -19,6 +19,26 @@ function errorText(error: unknown, fallback: string) {
   return error instanceof ApiError ? error.message : fallback
 }
 
+function questionTypeLabel(type: string) {
+  return (
+    {
+      mcq: '选择题',
+      fill_blank: '填空题',
+      short_answer: '简答题',
+    }[type] || type
+  )
+}
+
+function difficultyLabel(level: string) {
+  return (
+    {
+      easy: '简单',
+      medium: '中等',
+      hard: '困难',
+    }[level] || level
+  )
+}
+
 async function load() {
   loading.value = true
   errorMessage.value = ''
@@ -78,12 +98,12 @@ onMounted(load)
   <section class="wrong-page">
     <header class="page-heading">
       <div>
-        <p class="eyebrow">Review queue</p>
+        <p class="eyebrow">错题整理</p>
         <h1>错题本</h1>
         <p>整理答错的题目，补充自己的笔记、标签和难度。</p>
       </div>
       <RouterLink class="button button-quiet" :to="{ name: 'home', query: { mode: 'quiz' } }">
-        返回 AI 助手
+        返回助手
       </RouterLink>
     </header>
 
@@ -95,7 +115,9 @@ onMounted(load)
 
     <div v-else class="wrong-grid">
       <article v-for="item in items" :key="item.id" class="wrong-card">
-        <span class="eyebrow">{{ item.question_type }} · {{ item.difficulty }}</span>
+        <span class="eyebrow">
+          {{ questionTypeLabel(item.question_type) }} · {{ difficultyLabel(item.difficulty) }}
+        </span>
         <h2>{{ item.question }}</h2>
         <p class="answer-line"><strong>你的答案：</strong>{{ item.user_answer }}</p>
         <p class="answer-line"><strong>反馈：</strong>{{ item.feedback }}</p>
@@ -172,7 +194,7 @@ onMounted(load)
   gap: 12px;
   padding: 22px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--surface);
   box-shadow: var(--shadow-soft);
 }
@@ -222,7 +244,7 @@ onMounted(load)
   min-height: 340px;
   place-items: center;
   border: 1px dashed var(--line);
-  border-radius: 8px;
+  border-radius: 3px;
   color: var(--muted);
 }
 

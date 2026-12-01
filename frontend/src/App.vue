@@ -56,18 +56,19 @@ async function handleLogout() {
   <div class="app-shell">
     <header v-if="auth.user" class="app-header">
       <RouterLink class="app-brand" :to="{ name: 'home' }">
-        <span class="app-brand-mark">PK</span>
+        <span class="app-brand-mark">知</span>
         <span>个人知识库</span>
       </RouterLink>
 
       <nav class="app-nav" aria-label="主导航">
         <RouterLink :to="{ name: 'home' }">主页</RouterLink>
         <RouterLink :to="{ name: 'knowledge' }">知识库</RouterLink>
+        <RouterLink :to="{ name: 'ingest' }">录入知识</RouterLink>
         <RouterLink :to="{ name: 'types' }">类型</RouterLink>
         <RouterLink
           v-if="activeJobCount"
           class="ai-status"
-          :to="{ name: 'knowledge' }"
+          :to="{ name: 'ingest' }"
         >
           AI 处理中 {{ activeJobCount }}
         </RouterLink>
@@ -145,7 +146,9 @@ async function handleLogout() {
 
 .app-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 8px;
 }
 
