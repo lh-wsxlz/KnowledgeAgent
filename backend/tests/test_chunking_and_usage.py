@@ -1,7 +1,7 @@
 import unittest
 
 from app.config import settings
-from app.services.ai_client import _record_usage, empty_usage
+from app.services.ai_client import _record_usage, _stream_delta, empty_usage
 from app.services.chunking import build_chunk_sample, split_text
 from app.services.knowledge_pipeline import _review_points
 
@@ -132,6 +132,32 @@ class ChunkingTests(unittest.TestCase):
 
 
 class UsageTests(unittest.TestCase):
+    def test_empty_stream_choices_are_ignored(self) -> None:
+        self.assertEqual(_stream_delta({"choices": []}), "")
+
+    def test_stream_usage_chunk_has_no_text(self) -> None:
+        self.assertEqual(
+            _stream_delta(
+                {
+                    "choices": [],
+                    "usage": {"total_tokens": 12},
+                }
+            ),
+            "",
+        )
+
+    def test_stream_content_is_extracted(self) -> None:
+        self.assertEqual(
+            _stream_delta(
+                {
+                    "choices": [
+                        {"delta": {"content": "回答片段"}}
+                    ]
+                }
+            ),
+            "回答片段",
+        )
+
     def test_usage_is_accumulated_across_calls(self) -> None:
         usage = empty_usage()
 

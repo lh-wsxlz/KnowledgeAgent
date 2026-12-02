@@ -102,7 +102,7 @@ onMounted(load)
         <h1>错题本</h1>
         <p>整理答错的题目，补充自己的笔记、标签和难度。</p>
       </div>
-      <RouterLink class="button button-quiet" :to="{ name: 'home', query: { mode: 'quiz' } }">
+      <RouterLink class="button button-quiet" :to="{ name: 'home' }">
         返回助手
       </RouterLink>
     </header>
@@ -110,7 +110,7 @@ onMounted(load)
     <p v-if="errorMessage" class="message message-error">{{ errorMessage }}</p>
     <div v-if="loading" class="empty-state">正在加载错题…</div>
     <div v-else-if="items.length === 0" class="empty-state">
-      还没有错题，去提问模式练习一下。
+      还没有错题，去和助手练习几道题。
     </div>
 
     <div v-else class="wrong-grid">

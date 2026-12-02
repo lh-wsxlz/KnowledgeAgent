@@ -59,7 +59,7 @@ async function openNotification(notification: Notification) {
   } else if (notification.kind.startsWith('knowledge_')) {
     await router.push({ name: 'ingest' })
   } else if (notification.kind.startsWith('quiz')) {
-    await router.push({ name: 'home', query: { mode: 'quiz' } })
+    await router.push({ name: 'home' })
   }
 }
 

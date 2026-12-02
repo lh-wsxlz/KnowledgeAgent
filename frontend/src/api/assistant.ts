@@ -4,7 +4,6 @@ import type {
   AgentAction,
   ChatSessionDetail,
   QuizAnswerResult,
-  QuizQuestion,
   WrongQuestion,
 } from './types'
 
@@ -13,17 +12,6 @@ export async function createChatSession(
   title?: string,
 ): Promise<ChatSession> {
   const { data } = await apiClient.post<ChatSession>('/assistant/sessions', { mode, title })
-  return data
-}
-
-export async function sendAgentMessage(
-  sessionId: number,
-  content: string,
-): Promise<import('./types').ChatMessage> {
-  const { data } = await apiClient.post<import('./types').ChatMessage>(
-    `/assistant/sessions/${sessionId}/agent`,
-    { content },
-  )
   return data
 }
 
@@ -71,13 +59,6 @@ export async function getChatSession(sessionId: number): Promise<ChatSessionDeta
   return data
 }
 
-export async function nextQuizQuestion(sessionId: number): Promise<QuizQuestion> {
-  const { data } = await apiClient.post<QuizQuestion>(
-    `/assistant/sessions/${sessionId}/quiz/next`,
-  )
-  return data
-}
-
 export async function answerQuizQuestion(
   questionId: number,
   answer: string,
@@ -116,12 +97,26 @@ export async function deleteWrongQuestion(id: number): Promise<void> {
   await apiClient.delete(`/assistant/wrong-questions/${id}`)
 }
 
-export async function streamRetrievalMessage(
+export async function streamAgentMessage(
   sessionId: number,
   content: string,
   onEvent: (event: string, data: Record<string, unknown>) => void,
 ): Promise<void> {
-  const response = await fetch(`/api/assistant/sessions/${sessionId}/messages/stream`, {
+  await streamAssistantRequest(
+    `/api/assistant/sessions/${sessionId}/agent/stream`,
+    content,
+    onEvent,
+    '助手操作失败',
+  )
+}
+
+async function streamAssistantRequest(
+  url: string,
+  content: string,
+  onEvent: (event: string, data: Record<string, unknown>) => void,
+  fallbackError: string,
+): Promise<void> {
+  const response = await fetch(url, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -130,7 +125,7 @@ export async function streamRetrievalMessage(
   if (!response.ok) {
     const data = await response.json().catch(() => null)
     throw new ApiError(
-      (data as { detail?: string } | null)?.detail ?? '回答生成失败',
+      (data as { detail?: string } | null)?.detail ?? fallbackError,
       response.status,
       data,
     )

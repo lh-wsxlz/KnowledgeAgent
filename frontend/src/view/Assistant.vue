@@ -1,52 +1,36 @@
-﻿<script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+<script setup lang="ts">
+import { nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, type RouteLocationRaw } from 'vue-router'
 
-import QuizModal from '@/components/QuizModal.vue'
+import QuizMessage from '@/components/QuizMessage.vue'
 import {
   ApiError,
-  answerQuizQuestion,
   confirmAgentAction,
   createChatSession,
   deleteChatSession,
   getChatSession,
-  getQuestionExplanation,
   listChatSessions,
   listPendingAgentActions,
-  nextQuizQuestion,
   rejectAgentAction,
   renameChatSession,
-  sendAgentMessage,
-  streamRetrievalMessage,
+  streamAgentMessage,
   type AgentAction,
   type ChatMessage,
   type ChatSession,
-  type QuizAnswerResult,
-  type QuizQuestion,
 } from '@/api'
 
+const route = useRoute()
 const sessions = ref<ChatSession[]>([])
 const activeSession = ref<ChatSession | null>(null)
 const messages = ref<ChatMessage[]>([])
-const route = useRoute()
+const pendingActions = ref<AgentAction[]>([])
 const loading = ref(false)
+const streaming = ref(false)
+const elapsedSeconds = ref(0)
 const errorMessage = ref('')
 const input = ref('')
-const streaming = ref(false)
 const messageList = ref<HTMLElement | null>(null)
-const pendingActions = ref<AgentAction[]>([])
 const consumedPrompt = ref('')
-
-const question = ref<QuizQuestion | null>(null)
-const answerText = ref('')
-const answerResult = ref<QuizAnswerResult | null>(null)
-const hintVisible = ref(false)
-const explanation = ref('')
-const explanationLoading = ref(false)
-const showMcqModal = ref(false)
-const answering = ref(false)
-
-const currentMode = computed(() => activeSession.value?.mode ?? 'retrieval')
 
 function errorText(error: unknown, fallback: string) {
   return error instanceof ApiError ? error.message : fallback
@@ -54,10 +38,9 @@ function errorText(error: unknown, fallback: string) {
 
 function attachmentSummary(message: ChatMessage) {
   const attachment = message.extra?.attachment as
-    | { type?: string; characters?: number }
+    | { characters?: number }
     | undefined
-  if (!attachment?.characters) return ''
-  return `已附加文本 · ${attachment.characters} 字`
+  return attachment?.characters ? `已附加文本 · ${attachment.characters} 字` : ''
 }
 
 function isKeywordFallback(message: ChatMessage) {
@@ -86,9 +69,6 @@ async function loadSession(session: ChatSession) {
   try {
     const detail = await getChatSession(session.id)
     messages.value = detail.messages
-    question.value = null
-    answerResult.value = null
-    explanation.value = ''
     await scrollToBottom()
   } catch (error) {
     errorMessage.value = errorText(error, '会话加载失败')
@@ -97,15 +77,19 @@ async function loadSession(session: ChatSession) {
   }
 }
 
-async function loadSessions(preferredMode: 'retrieval' | 'quiz' | 'agent' = 'agent') {
+async function startSession() {
+  const session = await createChatSession('agent')
+  sessions.value = [session, ...sessions.value]
+  messages.value = []
+  activeSession.value = session
+}
+
+async function loadSessions() {
   try {
     sessions.value = await listChatSessions()
-    const session = sessions.value.find((item) => item.mode === preferredMode)
-    if (session) {
-      await loadSession(session)
-    } else {
-      await startSession(preferredMode)
-    }
+    const session = sessions.value[0]
+    if (session) await loadSession(session)
+    else await startSession()
   } catch (error) {
     errorMessage.value = errorText(error, '会话列表加载失败')
   }
@@ -116,9 +100,7 @@ async function renameSession(session: ChatSession) {
   if (!title || title === session.title) return
   try {
     Object.assign(session, await renameChatSession(session.id, title))
-    if (activeSession.value?.id === session.id) {
-      activeSession.value = session
-    }
+    if (activeSession.value?.id === session.id) activeSession.value = session
   } catch (error) {
     errorMessage.value = errorText(error, '会话改名失败')
   }
@@ -126,23 +108,15 @@ async function renameSession(session: ChatSession) {
 
 async function removeSession(session: ChatSession) {
   if (!window.confirm(`确定删除会话“${session.title}”吗？`)) return
-  const mode = session.mode
   const wasActive = activeSession.value?.id === session.id
   try {
     await deleteChatSession(session.id)
     sessions.value = sessions.value.filter((item) => item.id !== session.id)
     await loadPendingActions()
     if (!wasActive) return
-    const next = sessions.value.find((item) => item.mode === mode)
-    if (next) {
-      await loadSession(next)
-    } else {
-      activeSession.value = null
-      messages.value = []
-      question.value = null
-      answerResult.value = null
-      await startSession(mode)
-    }
+    const next = sessions.value[0]
+    if (next) await loadSession(next)
+    else await startSession()
   } catch (error) {
     errorMessage.value = errorText(error, '会话删除失败')
   }
@@ -156,30 +130,17 @@ async function loadPendingActions() {
   }
 }
 
-async function startSession(mode: 'retrieval' | 'quiz' | 'agent') {
+async function reloadActiveSession() {
+  if (!activeSession.value) return
   try {
-    const session = await createChatSession(mode)
-    sessions.value = [session, ...sessions.value]
-    messages.value = []
-    question.value = null
-    answerResult.value = null
-    activeSession.value = session
+    messages.value = (await getChatSession(activeSession.value.id)).messages
+    await scrollToBottom()
   } catch (error) {
-    errorMessage.value = errorText(error, '创建会话失败')
+    errorMessage.value = errorText(error, '会话刷新失败')
   }
 }
 
-async function switchMode(mode: 'retrieval' | 'quiz' | 'agent') {
-  if (currentMode.value === mode && activeSession.value) return
-  const existing = sessions.value.find((item) => item.mode === mode)
-  if (existing) {
-    await loadSession(existing)
-  } else {
-    await startSession(mode)
-  }
-}
-
-async function sendAgent() {
+async function sendMessage() {
   const content = input.value.trim()
   if (!content || !activeSession.value || streaming.value) return
   input.value = ''
@@ -196,91 +157,95 @@ async function sendAgent() {
   const temporaryAssistant: ChatMessage = {
     id: -Date.now() - 1,
     role: 'assistant',
-    content: '助手正在理解请求并选择工具…',
+    content: '已接收请求，正在分析 · 0 秒',
     citations: null,
     extra: null,
     created_at: new Date().toISOString(),
   }
   messages.value.push(temporaryUser, temporaryAssistant)
   await scrollToBottom()
+
+  const startedAt = Date.now()
+  elapsedSeconds.value = 0
+  let currentStatus = '已接收请求，正在分析'
+  let answerStarted = false
+  const updateElapsed = () => {
+    if (answerStarted) return
+    temporaryAssistant.content = `${currentStatus} · ${elapsedSeconds.value} 秒`
+  }
+  const elapsedTimer = window.setInterval(() => {
+    elapsedSeconds.value = Math.floor((Date.now() - startedAt) / 1000)
+    updateElapsed()
+  }, 1000)
   try {
-    await sendAgentMessage(activeSession.value.id, content)
-    const detail = await getChatSession(activeSession.value.id)
-    messages.value = detail.messages
+    await streamAgentMessage(activeSession.value.id, content, (event, data) => {
+      if (event === 'status' && typeof data.message === 'string') {
+        currentStatus = data.message
+        updateElapsed()
+      }
+      if (event === 'token' && typeof data.text === 'string') {
+        if (!answerStarted) {
+          answerStarted = true
+          temporaryAssistant.content = ''
+        }
+        temporaryAssistant.content += data.text
+        void scrollToBottom()
+      }
+      if (event === 'result') {
+        currentStatus = '处理完成，正在加载结果'
+        updateElapsed()
+      }
+      if (event === 'error') {
+        currentStatus = String(data.message ?? '助手操作失败')
+        if (answerStarted) temporaryAssistant.content += `\n\n${currentStatus}`
+        else updateElapsed()
+      }
+    })
+    await reloadActiveSession()
     await loadPendingActions()
-    await scrollToBottom()
   } catch (error) {
     errorMessage.value = errorText(error, '助手操作失败')
-    if (activeSession.value) {
-      try {
-        messages.value = (await getChatSession(activeSession.value.id)).messages
-      } catch {
-        messages.value = messages.value.filter(
-          (message) =>
-            message.id !== temporaryUser.id && message.id !== temporaryAssistant.id,
-        )
-      }
-    }
+    await reloadActiveSession()
   } finally {
+    window.clearInterval(elapsedTimer)
     streaming.value = false
   }
 }
 
-async function sendMessage() {
-  if (currentMode.value === 'agent') {
-    await sendAgent()
-    return
-  }
-  const content = input.value.trim()
-  if (!content || !activeSession.value || streaming.value) return
-  errorMessage.value = ''
-  input.value = ''
-  streaming.value = true
-  const temporaryAssistant: ChatMessage = {
-    id: -Date.now(),
-    role: 'assistant',
-    content: '',
-    citations: [],
-    extra: null,
-    created_at: new Date().toISOString(),
-  }
-  messages.value.push(
-    {
-      id: -Date.now() - 1,
-      role: 'user',
-      content,
-      citations: null,
-      extra: null,
-      created_at: new Date().toISOString(),
-    },
-    temporaryAssistant,
-  )
-  await scrollToBottom()
-
-  try {
-    await streamRetrievalMessage(activeSession.value.id, content, (event, data) => {
-      if (event === 'meta' && Array.isArray(data.citations)) {
-        temporaryAssistant.citations = data.citations as ChatMessage['citations']
-      }
-      if (event === 'token' && typeof data.text === 'string') {
-        temporaryAssistant.content += data.text
-        void scrollToBottom()
-      }
-      if (event === 'error') {
-        temporaryAssistant.content ||= String(data.message ?? '回答生成失败')
-      }
-    })
-    if (activeSession.value) {
-      const detail = await getChatSession(activeSession.value.id)
-      messages.value = detail.messages
+function quizQuestion(message: ChatMessage) {
+  const extra = message.extra || {}
+  if (extra.result_type === 'quiz_question') {
+    return {
+      id: Number(extra.question_id),
+      question_type: String(extra.question_type || 'short_answer'),
+      question: String(extra.question || message.content),
+      options: Array.isArray(extra.options) ? extra.options.map(String) : null,
+      hint: String(extra.hint || '先回忆相关知识点'),
+      difficulty: String(extra.difficulty || 'medium'),
     }
-  } catch (error) {
-    messages.value = messages.value.filter((item) => item.id !== temporaryAssistant.id)
-    errorMessage.value = errorText(error, '回答生成失败')
-  } finally {
-    streaming.value = false
-    await scrollToBottom()
   }
+  if (extra.kind === 'quiz' && extra.question_id) {
+    return {
+      id: Number(extra.question_id),
+      question_type: String(extra.question_type || 'short_answer'),
+      question: message.content,
+      options: Array.isArray(extra.options) ? extra.options.map(String) : null,
+      hint: '可以输入“给出提示”让助手提供提示。',
+      difficulty: String(extra.difficulty || 'medium'),
+    }
+  }
+  return null
+}
+
+function questionAnswered(questionId: number) {
+  return messages.value.some((message) => {
+    const extra = message.extra || {}
+    return (
+      message.role === 'assistant' &&
+      Number(extra.question_id) === questionId &&
+      (extra.kind === 'quiz_result' || extra.result_type === 'quiz_answer')
+    )
+  })
 }
 
 function agentAction(message: ChatMessage): AgentAction | null {
@@ -291,11 +256,11 @@ function agentAction(message: ChatMessage): AgentAction | null {
   return (extra.action as AgentAction | null) || null
 }
 
-function actionSummary(message: ChatMessage): string {
+function actionSummary(message: ChatMessage) {
   return agentAction(message)?.summary || ''
 }
 
-function actionStatus(message: ChatMessage): string {
+function actionStatus(message: ChatMessage) {
   return agentAction(message)?.status || ''
 }
 
@@ -308,11 +273,9 @@ async function confirmAction(message: ChatMessage) {
     action.result = result.result
     notifyReviewStatusChanged(action.action_type)
     await loadPendingActions()
+    await reloadActiveSession()
   } catch (error) {
     errorMessage.value = errorText(error, '执行确认操作失败')
-    if (activeSession.value) {
-      messages.value = (await getChatSession(activeSession.value.id)).messages
-    }
   }
 }
 
@@ -323,11 +286,9 @@ async function rejectAction(message: ChatMessage) {
     const result = await rejectAgentAction(action.id)
     action.status = result.status
     await loadPendingActions()
+    await reloadActiveSession()
   } catch (error) {
     errorMessage.value = errorText(error, '取消确认操作失败')
-    if (activeSession.value) {
-      messages.value = (await getChatSession(activeSession.value.id)).messages
-    }
   }
 }
 
@@ -338,9 +299,7 @@ async function confirmPendingAction(action: AgentAction) {
     action.result = result.result
     notifyReviewStatusChanged(action.action_type)
     await loadPendingActions()
-    if (activeSession.value?.id === action.session_id) {
-      messages.value = (await getChatSession(activeSession.value.id)).messages
-    }
+    if (activeSession.value?.id === action.session_id) await reloadActiveSession()
   } catch (error) {
     errorMessage.value = errorText(error, '执行确认操作失败')
   }
@@ -358,14 +317,10 @@ async function rejectPendingAction(action: AgentAction) {
 
 async function openActionSession(action: AgentAction) {
   if (!action.session_id) return
-  const session = sessions.value.find((item) => item.id === action.session_id)
-  if (session) {
-    await loadSession(session)
-  } else {
-    await loadSessions()
-    const refreshed = sessions.value.find((item) => item.id === action.session_id)
-    if (refreshed) await loadSession(refreshed)
-  }
+  const session =
+    sessions.value.find((item) => item.id === action.session_id) ||
+    (await listChatSessions()).find((item) => item.id === action.session_id)
+  if (session) await loadSession(session)
 }
 
 function actionPage(action: AgentAction): RouteLocationRaw {
@@ -396,78 +351,19 @@ function resultLink(message: ChatMessage): RouteLocationRaw | null {
       : { name: 'knowledge' }
   }
   if (extra.result_type === 'job_detail' || extra.result_type === 'job_started') {
-    return { name: 'knowledge' }
+    return { name: 'ingest' }
   }
   return null
 }
 
-function resultLabel(message: ChatMessage): string {
+function resultLabel(message: ChatMessage) {
   const type = message.extra?.result_type
   if (type === 'types') return '打开类型管理'
   if (type === 'reviews') return '打开审核中心'
   if (type === 'wrong_questions') return '打开错题本'
-  if (type === 'dashboard') return '返回工作台'
+  if (type === 'dashboard') return '返回主页'
   if (type === 'knowledge_detail') return '打开知识详情'
   return '查看任务'
-}
-
-async function loadNextQuestion() {
-  if (!activeSession.value || loading.value) return
-  errorMessage.value = ''
-  answerText.value = ''
-  answerResult.value = null
-  hintVisible.value = false
-  explanation.value = ''
-  try {
-    question.value = await nextQuizQuestion(activeSession.value.id)
-    showMcqModal.value = question.value.question_type === 'mcq'
-    const detail = await getChatSession(activeSession.value.id)
-    messages.value = detail.messages
-    await scrollToBottom()
-  } catch (error) {
-    errorMessage.value = errorText(error, '出题失败')
-  }
-}
-
-async function submitAnswer(answer = answerText.value) {
-  if (!question.value || !answer.trim() || answering.value) return
-  answering.value = true
-  errorMessage.value = ''
-  try {
-    answerResult.value = await answerQuizQuestion(question.value.id, answer.trim())
-    showMcqModal.value = false
-    if (activeSession.value) {
-      const detail = await getChatSession(activeSession.value.id)
-      messages.value = detail.messages
-      await scrollToBottom()
-    }
-  } catch (error) {
-    errorMessage.value = errorText(error, '答案提交失败')
-  } finally {
-    answering.value = false
-  }
-}
-
-function chooseOption(option: string) {
-  answerText.value = option.trim().slice(0, 1)
-  void submitAnswer(answerText.value)
-}
-
-async function showExplanation() {
-  if (!question.value || explanationLoading.value) return
-  explanationLoading.value = true
-  try {
-    explanation.value = await getQuestionExplanation(question.value.id)
-    if (activeSession.value) {
-      const detail = await getChatSession(activeSession.value.id)
-      messages.value = detail.messages
-      await scrollToBottom()
-    }
-  } catch (error) {
-    errorMessage.value = errorText(error, '详解生成失败')
-  } finally {
-    explanationLoading.value = false
-  }
 }
 
 async function handleRoutePrompt() {
@@ -475,29 +371,17 @@ async function handleRoutePrompt() {
   const prompt = typeof raw === 'string' ? raw.trim() : ''
   if (!prompt || prompt === consumedPrompt.value) return
   consumedPrompt.value = prompt
-  await switchMode('agent')
   input.value = prompt
-  await sendAgent()
-}
-
-async function handleRouteMode() {
-  const mode = route.query.mode
-  if (mode === 'retrieval' || mode === 'quiz' || mode === 'agent') {
-    await switchMode(mode)
-  }
+  await sendMessage()
 }
 
 onMounted(async () => {
   await loadPendingActions()
-  const mode = route.query.mode
-  const initialMode =
-    mode === 'retrieval' || mode === 'quiz' || mode === 'agent' ? mode : 'agent'
-  await loadSessions(initialMode)
+  await loadSessions()
   await handleRoutePrompt()
 })
 
 watch(() => route.query.prompt, handleRoutePrompt)
-watch(() => route.query.mode, handleRouteMode)
 </script>
 
 <template>
@@ -505,25 +389,12 @@ watch(() => route.query.mode, handleRouteMode)
     <aside class="session-panel">
       <div>
         <p class="eyebrow">会话列表</p>
-        <h2>AI 助手</h2>
+        <h2>智能助手</h2>
       </div>
-      <button class="button button-primary button-small" @click="startSession(currentMode)">
+      <button class="button button-primary button-small" @click="startSession">
         新建会话
       </button>
-      <div class="mode-tabs">
-        <button :class="{ active: currentMode === 'agent' }" @click="switchMode('agent')">
-          智能助手
-        </button>
-        <button
-          :class="{ active: currentMode === 'retrieval' }"
-          @click="switchMode('retrieval')"
-        >
-          检索模式
-        </button>
-        <button :class="{ active: currentMode === 'quiz' }" @click="switchMode('quiz')">
-          提问模式
-        </button>
-      </div>
+
       <section v-if="pendingActions.length" class="pending-action-list">
         <div>
           <strong>待确认操作</strong>
@@ -541,6 +412,7 @@ watch(() => route.query.mode, handleRouteMode)
           </div>
         </article>
       </section>
+
       <div class="session-list">
         <article
           v-for="session in sessions"
@@ -549,15 +421,7 @@ watch(() => route.query.mode, handleRouteMode)
         >
           <button class="session-select" @click="loadSession(session)">
             <strong>{{ session.title }}</strong>
-            <span>
-              {{
-                session.mode === 'agent'
-                  ? '助手'
-                  : session.mode === 'retrieval'
-                    ? '检索'
-                    : '答题'
-              }}
-            </span>
+            <span>{{ new Date(session.updated_at).toLocaleDateString('zh-CN') }}</span>
           </button>
           <div class="session-actions">
             <button @click="renameSession(session)">改名</button>
@@ -573,31 +437,17 @@ watch(() => route.query.mode, handleRouteMode)
     <main class="chat-panel">
       <header class="chat-heading">
         <div>
-          <p class="eyebrow">
-            {{
-              currentMode === 'agent'
-                ? '智能助手'
-                : currentMode === 'retrieval'
-                  ? '知识检索'
-                  : '提问练习'
-            }}
-          </p>
-          <h1>{{ activeSession?.title || 'AI 助手' }}</h1>
+          <p class="eyebrow">智能对话</p>
+          <h1>{{ activeSession?.title || '智能助手' }}</h1>
+          <p>查询、录入、整理、出题和管理都可以直接在对话中完成。</p>
         </div>
-        <span v-if="currentMode === 'quiz'" class="quiz-badge">一问一答</span>
       </header>
 
       <p v-if="errorMessage" class="message message-error">{{ errorMessage }}</p>
-      <div ref="messageList" class="message-list">
+      <div ref="messageList" class="message-list" aria-live="polite">
         <div v-if="loading" class="chat-empty">正在加载会话…</div>
-        <div v-else-if="messages.length === 0 && !question" class="chat-empty">
-          {{
-            currentMode === 'agent'
-              ? '直接告诉助手要查询、录入、整理或管理什么。'
-              : currentMode === 'retrieval'
-                ? '询问你的知识库，回答会尽量引用你的知识条目。'
-                : '开始一道新题，AI 会从你的知识库中选择内容。'
-          }}
+        <div v-else-if="messages.length === 0" class="chat-empty">
+          直接告诉助手你要做什么，它会自行选择检索、整理、出题或管理工具。
         </div>
         <article
           v-for="message in messages"
@@ -616,15 +466,21 @@ watch(() => route.query.mode, handleRouteMode)
           <p v-if="isKeywordFallback(message)" class="retrieval-notice">
             Embedding 服务不可用，本次使用关键词降级检索
           </p>
+
+          <QuizMessage
+            v-if="quizQuestion(message)"
+            :question="quizQuestion(message)!"
+            :answered="questionAnswered(quizQuestion(message)!.id)"
+            @updated="reloadActiveSession"
+          />
+
           <div
             v-if="message.extra?.kind === 'agent' && message.extra?.result_type === 'pending_action'"
             class="agent-action"
           >
             <strong>需要确认</strong>
             <p>{{ actionSummary(message) }}</p>
-            <div
-              v-if="actionStatus(message) === 'pending_confirmation'"
-            >
+            <div v-if="actionStatus(message) === 'pending_confirmation'">
               <button class="button button-primary button-small" @click="confirmAction(message)">
                 确认执行
               </button>
@@ -639,117 +495,29 @@ watch(() => route.query.mode, handleRouteMode)
                 手动处理
               </RouterLink>
             </div>
-            <span v-else>
-              状态：{{ actionStatus(message) }}
-            </span>
+            <span v-else>状态：{{ actionStatus(message) }}</span>
           </div>
           <div v-if="resultLink(message)" class="agent-result-actions">
-            <RouterLink
-              class="button button-quiet button-small"
-              :to="resultLink(message)!"
-            >
+            <RouterLink class="button button-quiet button-small" :to="resultLink(message)!">
               {{ resultLabel(message) }}
             </RouterLink>
-          </div>
-          <div v-if="message.extra?.result_type === 'navigate' && message.extra?.target === 'quiz'" class="agent-result-actions">
-            <button class="button button-quiet button-small" @click="switchMode('quiz')">
-              进入提问模式
-            </button>
-          </div>
-        </article>
-
-        <article v-if="question" class="question-card">
-          <span class="question-type">
-            {{
-              question.question_type === 'mcq'
-                ? '选择题'
-                : question.question_type === 'fill_blank'
-                  ? '填空题'
-                  : '简答题'
-            }}
-            · {{ question.difficulty }}
-          </span>
-          <h3>{{ question.question }}</h3>
-
-          <div v-if="question.question_type === 'mcq'" class="mcq-launch">
-            <p>选择题会在独立窗口中选择答案。</p>
-            <button class="button button-primary" @click="showMcqModal = true">
-              打开答题窗口
-            </button>
-          </div>
-          <form
-            v-else
-            class="answer-form"
-            @submit.prevent="submitAnswer()"
-          >
-            <textarea
-              v-model="answerText"
-              class="control textarea"
-              rows="3"
-              :placeholder="
-                question.question_type === 'fill_blank' ? '填写答案' : '写出你的回答'
-              "
-            ></textarea>
-            <button class="button button-primary" :disabled="answering">提交答案</button>
-          </form>
-
-          <div class="question-actions">
-            <button class="text-button" @click="hintVisible = true">查看提示</button>
-            <button class="text-button" @click="showExplanation">
-              {{ explanationLoading ? '生成详解中…' : '查看详解' }}
-            </button>
-          </div>
-          <p v-if="hintVisible" class="hint-box">{{ question.hint }}</p>
-          <p v-if="explanation" class="explanation-box">{{ explanation }}</p>
-          <div
-            v-if="answerResult"
-            :class="['answer-result', answerResult.is_correct ? 'correct' : 'incorrect']"
-          >
-            <strong>{{ answerResult.is_correct ? '回答正确' : '回答错误' }} · {{ answerResult.score }} 分</strong>
-            <p>{{ answerResult.feedback }}</p>
-            <p>正确答案：{{ answerResult.correct_answer }}</p>
-            <button class="button button-quiet button-small" @click="loadNextQuestion">
-              下一题
-            </button>
           </div>
         </article>
       </div>
 
-      <form
-        v-if="currentMode !== 'quiz'"
-        class="chat-composer"
-        @submit.prevent="sendMessage"
-      >
+      <form class="chat-composer" @submit.prevent="sendMessage">
         <textarea
           v-model="input"
           class="control textarea"
           rows="2"
-          :placeholder="
-            currentMode === 'agent'
-              ? '告诉助手你要做什么，例如：录入知识、查找相似内容、删除类型'
-              : '向你的知识库提问'
-          "
+          placeholder="例如：解释 MVCC、录入这段笔记、出一道选择题，或者我选 B"
           @keydown.enter.exact.prevent="sendMessage"
         ></textarea>
         <button class="button button-primary" :disabled="streaming || !input.trim()">
-          {{ streaming ? '处理中…' : currentMode === 'agent' ? '交给助手' : '发送' }}
+          {{ streaming ? `处理中 ${elapsedSeconds} 秒` : '发送' }}
         </button>
       </form>
-      <div v-else class="chat-composer quiz-composer">
-        <span>每完成一题，再进入下一题。</span>
-        <button class="button button-primary" :disabled="!!question && !answerResult" @click="loadNextQuestion">
-          {{ question ? '生成下一题' : '开始答题' }}
-        </button>
-      </div>
     </main>
-
-    <QuizModal
-      v-if="showMcqModal && question?.question_type === 'mcq'"
-      :question="question"
-      :answering="answering"
-      @choose="chooseOption"
-      @close="showMcqModal = false"
-    />
   </section>
 </template>
 
@@ -758,8 +526,8 @@ watch(() => route.query.mode, handleRouteMode)
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
   width: min(1320px, calc(100% - 40px));
-  min-height: calc(100vh - 110px);
-  gap: 20px;
+  min-height: calc(100dvh - 110px);
+  gap: 16px;
   margin: 0 auto;
   padding: 28px 0;
 }
@@ -784,29 +552,6 @@ watch(() => route.query.mode, handleRouteMode)
   font-size: 25px;
 }
 
-.mode-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 4px;
-  border-radius: 4px;
-  background: #efefe9;
-}
-
-.mode-tabs button {
-  padding: 8px 4px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.mode-tabs button.active {
-  background: #fff;
-  color: var(--ink);
-}
-
 .pending-action-list {
   display: grid;
   gap: 8px;
@@ -816,8 +561,14 @@ watch(() => route.query.mode, handleRouteMode)
   background: #fffaf0;
 }
 
-.pending-action-list > div:first-child {
+.pending-action-list > div:first-child,
+.pending-action-list article > div {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pending-action-list > div:first-child {
   justify-content: space-between;
   color: #775a20;
   font-size: 12px;
@@ -838,16 +589,6 @@ watch(() => route.query.mode, handleRouteMode)
   -webkit-line-clamp: 3;
 }
 
-.pending-action-list article > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.pending-action-list a {
-  color: var(--accent-strong);
-}
-
 .session-list {
   display: grid;
   align-content: start;
@@ -860,7 +601,7 @@ watch(() => route.query.mode, handleRouteMode)
   align-items: center;
   gap: 4px;
   padding: 4px;
-  border-radius: 4px;
+  border-radius: 2px;
 }
 
 .session-list article:hover,
@@ -893,10 +634,6 @@ watch(() => route.query.mode, handleRouteMode)
   font-size: 10px;
 }
 
-.session-actions button:hover {
-  color: var(--ink);
-}
-
 .session-list strong {
   overflow: hidden;
   font-size: 12px;
@@ -918,14 +655,13 @@ watch(() => route.query.mode, handleRouteMode)
 
 .chat-panel {
   display: flex;
-  min-height: 650px;
+  min-height: 680px;
   flex-direction: column;
   padding: 22px;
 }
 
 .chat-heading {
   display: flex;
-  align-items: center;
   justify-content: space-between;
   gap: 20px;
   padding-bottom: 16px;
@@ -933,18 +669,15 @@ watch(() => route.query.mode, handleRouteMode)
 }
 
 .chat-heading h1 {
-  margin: 4px 0 0;
+  margin: 4px 0 5px;
   font-size: clamp(25px, 4vw, 38px);
   letter-spacing: -0.04em;
 }
 
-.quiz-badge {
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  font-size: 11px;
-  font-weight: 700;
+.chat-heading > div > p:last-child {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .message-list {
@@ -966,31 +699,20 @@ watch(() => route.query.mode, handleRouteMode)
 }
 
 .message-bubble {
-  max-width: min(720px, 86%);
+  max-width: min(760px, 90%);
   padding: 12px 15px;
-  border-radius: 2px;
+  border-radius: 3px;
   font-size: 13px;
   line-height: 1.75;
   white-space: pre-wrap;
 }
 
-.message-bubble p {
+.message-bubble > p {
   margin: 0;
-}
-
-.message-attachment {
-  display: inline-block;
-  margin-top: 8px;
-  padding: 3px 7px;
-  border: 1px solid rgb(255 255 255 / 36%);
-  border-radius: 4px;
-  font-size: 10px;
-  opacity: 0.84;
 }
 
 .message-bubble.user {
   align-self: flex-end;
-  border-bottom-right-radius: 2px;
   background: var(--accent-strong);
   color: #fff;
 }
@@ -998,8 +720,17 @@ watch(() => route.query.mode, handleRouteMode)
 .message-bubble.assistant {
   align-self: flex-start;
   border: 1px solid var(--line);
-  border-bottom-left-radius: 2px;
   background: #fff;
+}
+
+.message-attachment {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 7px;
+  border: 1px solid rgb(255 255 255 / 36%);
+  border-radius: 2px;
+  font-size: 10px;
+  opacity: 0.84;
 }
 
 .citations {
@@ -1021,7 +752,6 @@ watch(() => route.query.mode, handleRouteMode)
   margin: 8px 0 0;
   color: #8a6422;
   font-size: 10px;
-  line-height: 1.5;
 }
 
 .agent-action {
@@ -1030,15 +760,10 @@ watch(() => route.query.mode, handleRouteMode)
   margin-top: 10px;
   padding: 12px;
   border: 1px solid #e2ca94;
-  border-radius: 4px;
+  border-radius: 2px;
   background: #fff8e9;
   color: #6d5528;
   font-size: 12px;
-}
-
-.agent-action p {
-  margin: 0;
-  color: #806b3f;
 }
 
 .agent-action > div {
@@ -1048,100 +773,6 @@ watch(() => route.query.mode, handleRouteMode)
 
 .agent-result-actions {
   margin-top: 9px;
-}
-
-.question-card {
-  align-self: flex-start;
-  width: min(760px, 94%);
-  padding: 18px;
-  border: 1px solid #b8d1c6;
-  border-radius: 3px;
-  background: #fbfffc;
-}
-
-.question-card h3 {
-  margin: 8px 0 14px;
-  font-size: 18px;
-  line-height: 1.55;
-}
-
-.question-type {
-  color: var(--accent-strong);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
-
-.mcq-launch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.mcq-launch p {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.answer-form {
-  display: grid;
-  gap: 10px;
-}
-
-.textarea {
-  padding-block: 10px;
-  resize: vertical;
-}
-
-.question-actions {
-  display: flex;
-  gap: 16px;
-  margin-top: 12px;
-}
-
-.hint-box,
-.explanation-box {
-  margin: 12px 0 0;
-  padding: 12px;
-  border-radius: 4px;
-  background: #f7f2e7;
-  color: #665735;
-  font-size: 12px;
-  line-height: 1.65;
-}
-
-.explanation-box {
-  background: #eef4f1;
-  color: #355a4d;
-}
-
-.answer-result {
-  display: grid;
-  gap: 7px;
-  margin-top: 14px;
-  padding: 13px;
-  border-radius: 2px;
-  font-size: 12px;
-}
-
-.answer-result p {
-  margin: 0;
-}
-
-.answer-result.correct {
-  background: #e7f4ed;
-  color: #28664f;
-}
-
-.answer-result.incorrect {
-  background: #faeae6;
-  color: #943f2f;
-}
-
-.answer-result .button {
-  width: fit-content;
-  margin-top: 4px;
 }
 
 .chat-composer {
@@ -1154,12 +785,7 @@ watch(() => route.query.mode, handleRouteMode)
 
 .chat-composer textarea {
   flex: 1;
-}
-
-.quiz-composer {
-  justify-content: space-between;
-  color: var(--muted);
-  font-size: 12px;
+  resize: vertical;
 }
 
 @media (max-width: 860px) {

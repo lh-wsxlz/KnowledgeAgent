@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 import logging
@@ -148,13 +149,16 @@ READ_ONLY_TOOLS = {
     "list_pending_reviews",
     "get_ingest_job",
     "list_wrong_questions",
-    "start_quiz",
+    "get_quiz_hint",
 }
 
 WRITE_TOOLS = {
     "create_knowledge",
     "update_knowledge_draft",
     "revise_review",
+    "generate_quiz_question",
+    "submit_quiz_answer",
+    "explain_quiz_answer",
 }
 
 DANGEROUS_TOOLS = {
@@ -166,6 +170,32 @@ DANGEROUS_TOOLS = {
     "merge_types",
     "rename_type",
     "delete_wrong_question",
+}
+
+TOOL_LABELS = {
+    "search_knowledge": "搜索知识",
+    "find_similar_knowledge": "查找相关知识",
+    "list_types": "读取知识类型",
+    "get_knowledge": "读取知识详情",
+    "get_dashboard": "读取工作台",
+    "list_pending_reviews": "读取待审核批次",
+    "get_ingest_job": "读取入库任务",
+    "list_wrong_questions": "读取错题本",
+    "generate_quiz_question": "生成练习题",
+    "submit_quiz_answer": "提交答案并评分",
+    "get_quiz_hint": "查看题目提示",
+    "explain_quiz_answer": "生成题目详解",
+    "create_knowledge": "创建知识录入任务",
+    "update_knowledge_draft": "修改知识草稿",
+    "revise_review": "发起 AI 修改",
+    "approve_review": "批准审核批次",
+    "reject_review": "拒绝审核批次",
+    "update_knowledge": "修改正式知识",
+    "delete_knowledge": "删除知识",
+    "delete_type": "删除类型",
+    "merge_types": "合并类型",
+    "rename_type": "重命名类型",
+    "delete_wrong_question": "删除错题",
 }
 
 MAX_AGENT_STEPS = 5
@@ -198,6 +228,30 @@ def _prepare_agent_input(content: str) -> tuple[str, str | None]:
     return "请整理并录入以下知识，保留原有结构和问答关系。", content.strip()
 
 
+def _tool_label(tool: str) -> str:
+    return TOOL_LABELS.get(tool, tool or "工具")
+
+
+async def _emit_agent_status(
+    state: "AgentLoopState",
+    stage: str,
+    message: str,
+    *,
+    tool: str | None = None,
+) -> None:
+    callback = state.get("status_callback")
+    if callback is None:
+        return
+    await callback(
+        {
+            "stage": stage,
+            "message": message,
+            "tool": tool,
+            "step": state.get("steps", 0),
+        }
+    )
+
+
 AGENT_TOOL_PROMPT = """
 AGENT_PLANNER_V2。你是个人知识库的操作助手。
 只返回 JSON：
@@ -212,7 +266,10 @@ AGENT_PLANNER_V2。你是个人知识库的操作助手。
 - list_pending_reviews: 查看待审核批次
 - get_ingest_job: args.job_id
 - list_wrong_questions: 查看错题
-- start_quiz: 切换到提问模式
+- generate_quiz_question: args.question_type?，生成一道练习题
+- submit_quiz_answer: args.question_id, args.answer，提交当前题目的答案
+- get_quiz_hint: args.question_id，查看题目提示
+- explain_quiz_answer: args.question_id，生成题目详解
 
 写入工具：
 - create_knowledge：短内容传 args.content；长内容使用 args.source_message_id，
@@ -267,30 +324,13 @@ async def _execute_agent_tool(
             }
             for index, item in enumerate(items)
         ]
-        answer = await chat_text(
-            [
-                {
-                    "role": "system",
-                    "content": (
-                        "优先根据用户知识回答，引用使用 [知识#ID]。"
-                        "知识不足时补充通用知识并明确标记。"
-                        + (
-                            "用户要求相似知识，请额外列出相似条目。"
-                            if tool == "find_similar_knowledge"
-                            else ""
-                        )
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": f"{query}\n\n{await _knowledge_context(items)}",
-                },
-            ]
-        )
-        return answer, {
-            "result_type": "answer",
+        return f"已检索到 {len(items)} 条知识。", {
+            "result_type": "knowledge_context",
+            "query": query,
+            "context": await _knowledge_context(items),
             "citations": citations,
             "retrieval": retrieval_meta,
+            "wants_similar": tool == "find_similar_knowledge",
         }
 
     if tool == "create_knowledge":
@@ -495,34 +535,85 @@ async def _execute_agent_tool(
             {"result_type": "job_started", "job_id": job.id},
         )
 
-    if tool == "start_quiz":
+    if tool == "generate_quiz_question":
+        requested_type = str(args.get("question_type") or "").strip()
+        question = await _generate_question(
+            user.id,
+            session.id,
+            requested_type
+            if requested_type in {"mcq", "fill_blank", "short_answer"}
+            else None,
+        )
         return (
-            "可以开始提问模式。",
-            {"result_type": "navigate", "target": "quiz"},
+            "已生成一道练习题，请作答。",
+            {
+                "result_type": "quiz_question",
+                "question_id": question.id,
+                "question_type": question.question_type,
+                "question": question.question,
+                "options": question.options,
+                "hint": question.hint,
+                "difficulty": question.difficulty,
+            },
+        )
+
+    if tool in {
+        "submit_quiz_answer",
+        "get_quiz_hint",
+        "explain_quiz_answer",
+    }:
+        try:
+            question_id = int(args.get("question_id"))
+        except (TypeError, ValueError):
+            return "请提供当前题目 ID。", {"result_type": "error"}
+        question = await _owned_question(db, question_id, user.id)
+        if question.session_id != session.id:
+            return "题目不属于当前会话。", {"result_type": "error"}
+
+        if tool == "get_quiz_hint":
+            return question.hint, {
+                "result_type": "quiz_hint",
+                "question_id": question.id,
+                "hint": question.hint,
+            }
+        if tool == "explain_quiz_answer":
+            explanation = await _ensure_question_explanation(question)
+            return explanation, {
+                "result_type": "quiz_explanation",
+                "question_id": question.id,
+                "explanation": explanation,
+            }
+
+        answer = str(args.get("answer") or "").strip()
+        if not answer:
+            return "请提供答案。", {"result_type": "error"}
+        result = await _score_quiz_answer(db, user, question, answer)
+        await db.commit()
+        return (
+            f"得分：{result.score}。{result.feedback}",
+            {
+                "result_type": "quiz_answer",
+                "question_id": question.id,
+                "attempt_id": result.attempt_id,
+                "is_correct": result.is_correct,
+                "score": result.score,
+                "correct_answer": result.correct_answer,
+            },
         )
 
     if tool in DANGEROUS_TOOLS:
-        labels = {
-            "approve_review": "批准审核批次",
-            "reject_review": "拒绝审核批次",
-            "update_knowledge": "修改已入库知识",
-            "delete_knowledge": "删除知识",
-            "delete_type": "删除类型",
-            "merge_types": "合并类型",
-            "rename_type": "重命名类型",
-            "delete_wrong_question": "删除错题",
-        }
+        label = _tool_label(tool)
         action = AgentAction(
             user_id=user.id,
             session_id=session.id,
             action_type=tool,
             payload=args,
-            summary=f"{labels[tool]}：{args}",
+            summary=f"{label}：{args}",
         )
         db.add(action)
         await db.flush()
         return (
-            f"准备执行：{labels[tool]}。请确认后继续。",
+            f"准备执行：{label}。请确认后继续。",
             {
                 "result_type": "pending_action",
                 "action": _agent_action_out(action),
@@ -547,6 +638,7 @@ class AgentLoopState(TypedDict, total=False):
     db: Any
     user: Any
     session: Any
+    status_callback: Any
 
 
 async def _agent_plan_node(state: AgentLoopState) -> AgentLoopState:
@@ -568,16 +660,53 @@ async def _agent_plan_node(state: AgentLoopState) -> AgentLoopState:
             f"共 {state.get('source_characters', 0)} 字。原文不在当前上下文中，"
             "调用 create_knowledge 时必须传 source_message_id，不要复制原文。"
         )
+    pending_question_context = ""
+    db = state.get("db")
+    user = state.get("user")
+    session = state.get("session")
+    if (
+        isinstance(db, AsyncSession)
+        and isinstance(getattr(user, "id", None), int)
+        and isinstance(getattr(session, "id", None), int)
+    ):
+        pending = await _pending_quiz_question(
+            db,
+            session.id,
+            user.id,
+        )
+        if pending:
+            pending_question_context = (
+                f"\n当前待回答题目：question_id={pending.id}，"
+                f"题型={pending.question_type}，题目={pending.question[:300]}，"
+                f"选项={json.dumps(pending.options, ensure_ascii=False)}。"
+                "如果用户是在回答这道题，调用 submit_quiz_answer；"
+                "如果用户要求提示或详解，调用对应工具。"
+            )
+    await _emit_agent_status(
+        state,
+        "planning",
+        "正在分析请求并选择工具",
+    )
     plan = await chat_json(
         system=AGENT_TOOL_PROMPT,
         user=(
-            f"用户请求：{state['content']}{source_context}\n"
+            f"用户请求：{state['content']}{source_context}"
+            f"{pending_question_context}\n"
             f"已完成工具调用：{observation_text[:8000] if observations else '无'}\n"
             f"当前步骤：{steps}/{MAX_AGENT_STEPS}"
         ),
+        max_tokens=settings.AGENT_PLAN_MAX_TOKENS,
     )
     tool = str(plan.get("tool") or "finish")
     args = plan.get("args") if isinstance(plan.get("args"), dict) else {}
+    await _emit_agent_status(
+        state,
+        "planned",
+        "正在整理回答"
+        if tool == "finish"
+        else f"已选择工具：{_tool_label(tool)}",
+        tool=tool,
+    )
     return {
         "steps": steps,
         "tool": tool,
@@ -594,12 +723,19 @@ async def _agent_act_node(state: AgentLoopState) -> AgentLoopState:
             "last_reply": state.get("reply") or "处理完成。",
             "last_extra": {"result_type": "message"},
         }
+    tool = state.get("tool", "")
+    await _emit_agent_status(
+        state,
+        "acting",
+        f"正在执行：{_tool_label(tool)}",
+        tool=tool,
+    )
     try:
         reply, extra = await _execute_agent_tool(
             state["db"],
             state["user"],
             state["session"],
-            state.get("tool", ""),
+            tool,
             state.get("args", {}),
         )
     except Exception as exc:
@@ -607,7 +743,7 @@ async def _agent_act_node(state: AgentLoopState) -> AgentLoopState:
         extra = {"result_type": "error"}
 
     observation = {
-        "tool": state.get("tool"),
+        "tool": tool,
         "result_type": extra.get("result_type"),
         "reply": reply,
         "data": extra,
@@ -617,7 +753,17 @@ async def _agent_act_node(state: AgentLoopState) -> AgentLoopState:
         "last_reply": reply,
         "last_extra": extra,
         "done": bool(state.get("done", True))
-        or extra.get("result_type") in {"pending_action", "job_started", "navigate"}
+        or extra.get("result_type")
+        in {
+            "knowledge_context",
+            "pending_action",
+            "job_started",
+            "navigate",
+            "quiz_question",
+            "quiz_answer",
+            "quiz_hint",
+            "quiz_explanation",
+        }
         or extra.get("result_type") == "error",
     }
 
@@ -960,16 +1106,11 @@ async def get_session(
     )
 
 
-@router.post("/sessions/{session_id}/agent", response_model=ChatMessageOut)
-async def agent_message(
-    session_id: int,
+async def _create_agent_user_message(
+    db: AsyncSession,
+    session: ChatSession,
     payload: ChatRequest,
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> ChatMessage:
-    session = await _owned_session(db, session_id, user.id)
-    if session.mode != "agent":
-        raise HTTPException(status_code=409, detail="当前会话不是 Agent 模式")
+) -> tuple[ChatMessage, str, str | None]:
     content, source_text = _prepare_agent_input(payload.content)
     user_message = ChatMessage(
         session_id=session.id,
@@ -993,30 +1134,92 @@ async def agent_message(
     session.updated_at = utc_now()
     await db.commit()
     await db.refresh(user_message)
+    return user_message, content, source_text
 
-    try:
-        state = await agent_graph.ainvoke(
-            {
-                "content": content,
-                "source_message_id": user_message.id if source_text else None,
-                "source_characters": len(source_text or ""),
-                "observations": [],
-                "db": db,
-                "user": user,
-                "session": session,
-            }
+
+def _agent_initial_state(
+    *,
+    content: str,
+    source_text: str | None,
+    user_message: ChatMessage,
+    db: AsyncSession,
+    user: User,
+    session: ChatSession,
+    status_callback: Any = None,
+) -> AgentLoopState:
+    return {
+        "content": content,
+        "source_message_id": user_message.id if source_text else None,
+        "source_characters": len(source_text or ""),
+        "observations": [],
+        "db": db,
+        "user": user,
+        "session": session,
+        "status_callback": status_callback,
+    }
+
+
+def _agent_result(state: AgentLoopState) -> tuple[str, dict]:
+    reply = (
+        state.get("reply")
+        if state.get("tool") == "finish"
+        else state.get("last_reply") or state.get("reply")
+    ) or "处理完成。"
+    extra = dict(state.get("last_extra") or {"result_type": "message"})
+    extra["steps"] = state.get("steps", 0)
+    return reply, extra
+
+
+def _agent_answer_messages(extra: dict) -> list[dict[str, str]]:
+    system = (
+        "优先根据用户知识回答，引用使用 [知识#ID]。"
+        "知识不足时补充通用知识并明确标记“模型补充（非知识库）”。"
+        "不要虚构知识库内容。"
+    )
+    if extra.get("wants_similar"):
+        system += (
+            "\n用户明确要求附上相似或关联知识。请在回答后列出额外相似知识点，"
+            "并区分用于回答的知识和补充推荐。"
         )
-        reply = (
-            state.get("reply")
-            if state.get("tool") == "finish"
-            else state.get("last_reply") or state.get("reply")
-        ) or "处理完成。"
-        extra = state.get("last_extra") or {"result_type": "message"}
-        extra["steps"] = state.get("steps", 0)
-    except Exception as exc:
-        reply = f"操作失败：{str(exc)[:300]}"
-        extra = {"result_type": "error"}
+    return [
+        {"role": "system", "content": system},
+        {
+            "role": "user",
+            "content": f"{extra.get('query', '')}\n\n{extra.get('context', '')}",
+        },
+    ]
 
+
+def _agent_answer_extra(extra: dict, answer: str) -> dict:
+    result = {
+        "result_type": "answer",
+        "citations": extra.get("citations"),
+        "retrieval": extra.get("retrieval"),
+        "steps": extra.get("steps", 0),
+    }
+    if not answer.strip():
+        result["result_type"] = "error"
+    return result
+
+
+async def _complete_agent_answer(state: AgentLoopState) -> tuple[str, dict]:
+    reply, extra = _agent_result(state)
+    if extra.get("result_type") != "knowledge_context":
+        return reply, extra
+    answer = await chat_text(_agent_answer_messages(extra))
+    return answer, _agent_answer_extra(extra, answer)
+
+
+async def _store_agent_reply(
+    db: AsyncSession,
+    *,
+    session: ChatSession,
+    user: User,
+    user_message: ChatMessage,
+    content: str,
+    reply: str,
+    extra: dict,
+) -> ChatMessage:
     assistant_message = ChatMessage(
         session_id=session.id,
         role="assistant",
@@ -1039,6 +1242,182 @@ async def agent_message(
     await db.commit()
     await db.refresh(assistant_message)
     return assistant_message
+
+
+@router.post("/sessions/{session_id}/agent", response_model=ChatMessageOut)
+async def agent_message(
+    session_id: int,
+    payload: ChatRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ChatMessage:
+    session = await _owned_session(db, session_id, user.id)
+    user_message, content, source_text = await _create_agent_user_message(
+        db,
+        session,
+        payload,
+    )
+
+    try:
+        state = await agent_graph.ainvoke(
+            _agent_initial_state(
+                content=content,
+                source_text=source_text,
+                user_message=user_message,
+                db=db,
+                user=user,
+                session=session,
+            )
+        )
+        reply, extra = await _complete_agent_answer(state)
+    except Exception as exc:
+        reply = f"操作失败：{str(exc)[:300]}"
+        extra = {"result_type": "error"}
+
+    return await _store_agent_reply(
+        db,
+        session=session,
+        user=user,
+        user_message=user_message,
+        content=content,
+        reply=reply,
+        extra=extra,
+    )
+
+
+@router.post("/sessions/{session_id}/agent/stream")
+async def agent_message_stream(
+    session_id: int,
+    payload: ChatRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> StreamingResponse:
+    session = await _owned_session(db, session_id, user.id)
+    user_message, content, source_text = await _create_agent_user_message(
+        db,
+        session,
+        payload,
+    )
+
+    async def generate() -> AsyncIterator[str]:
+        status_queue: asyncio.Queue[tuple[str, dict]] = asyncio.Queue()
+
+        async def status_callback(data: dict) -> None:
+            await status_queue.put(("status", data))
+
+        async def run_graph() -> None:
+            try:
+                state = await agent_graph.ainvoke(
+                    _agent_initial_state(
+                        content=content,
+                        source_text=source_text,
+                        user_message=user_message,
+                        db=db,
+                        user=user,
+                        session=session,
+                        status_callback=status_callback,
+                    )
+                )
+                await status_queue.put(("result", {"state": state}))
+            except Exception as exc:
+                await status_queue.put(("error", {"message": str(exc)[:500]}))
+            finally:
+                await status_queue.put(("done", {}))
+
+        initial = {
+            "stage": "received",
+            "message": "已接收请求，正在分析",
+            "step": 0,
+        }
+        yield f"event: status\ndata: {json.dumps(initial, ensure_ascii=False)}\n\n"
+        task = asyncio.create_task(run_graph())
+        try:
+            while True:
+                try:
+                    kind, event_data = await asyncio.wait_for(
+                        status_queue.get(),
+                        timeout=10,
+                    )
+                except TimeoutError:
+                    yield "event: ping\ndata: {}\n\n"
+                    continue
+
+                if kind == "status":
+                    yield (
+                        "event: status\n"
+                        f"data: {json.dumps(event_data, ensure_ascii=False)}\n\n"
+                    )
+                elif kind == "result":
+                    state = event_data["state"]
+                    reply, extra = _agent_result(state)
+                    if extra.get("result_type") == "knowledge_context":
+                        yield (
+                            "event: status\n"
+                            f"data: {json.dumps({'stage': 'answering', 'message': '正在生成回答', 'step': state.get('steps', 0)}, ensure_ascii=False)}\n\n"
+                        )
+                        answer = ""
+                        try:
+                            async for token in stream_chat(
+                                _agent_answer_messages(extra)
+                            ):
+                                answer += token
+                                yield (
+                                    "event: token\n"
+                                    f"data: {json.dumps({'text': token}, ensure_ascii=False)}\n\n"
+                                )
+                            extra = _agent_answer_extra(extra, answer)
+                            reply = answer
+                        except Exception as exc:
+                            reply = f"回答生成失败：{str(exc)[:300]}"
+                            extra = {"result_type": "error"}
+                            yield (
+                                "event: error\n"
+                                f"data: {json.dumps({'message': reply}, ensure_ascii=False)}\n\n"
+                            )
+                    assistant_message = await _store_agent_reply(
+                        db,
+                        session=session,
+                        user=user,
+                        user_message=user_message,
+                        content=content,
+                        reply=reply,
+                        extra=extra,
+                    )
+                    yield (
+                        "event: result\n"
+                        f"data: {json.dumps({'message_id': assistant_message.id}, ensure_ascii=False)}\n\n"
+                    )
+                elif kind == "error":
+                    extra = {"result_type": "error"}
+                    reply = f"操作失败：{event_data['message'] or '未知错误'}"
+                    assistant_message = await _store_agent_reply(
+                        db,
+                        session=session,
+                        user=user,
+                        user_message=user_message,
+                        content=content,
+                        reply=reply,
+                        extra=extra,
+                    )
+                    yield (
+                        "event: error\n"
+                        f"data: {json.dumps({'message': reply, 'message_id': assistant_message.id}, ensure_ascii=False)}\n\n"
+                    )
+                elif kind == "done":
+                    return
+        finally:
+            if not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 async def _execute_confirmed_action(
@@ -1270,7 +1649,145 @@ def _normalize_answer(value: str) -> str:
     return re.sub(r"\s+", "", value).strip().lower()
 
 
-async def _generate_question(user_id: int, session_id: int) -> QuizQuestion:
+async def _owned_question(
+    db: AsyncSession,
+    question_id: int,
+    user_id: int,
+) -> QuizQuestion:
+    question = await db.get(QuizQuestion, question_id)
+    if not question or question.user_id != user_id:
+        raise HTTPException(status_code=404, detail="题目不存在")
+    return question
+
+
+async def _pending_quiz_question(
+    db: AsyncSession,
+    session_id: int,
+    user_id: int,
+) -> QuizQuestion | None:
+    question = await db.scalar(
+        select(QuizQuestion)
+        .where(
+            QuizQuestion.user_id == user_id,
+            QuizQuestion.session_id == session_id,
+        )
+        .order_by(QuizQuestion.created_at.desc())
+        .limit(1)
+    )
+    if question is None:
+        return None
+    active_since = question.last_used_at or question.created_at
+    attempt_id = await db.scalar(
+        select(QuizAttempt.id)
+        .where(
+            QuizAttempt.question_id == question.id,
+            QuizAttempt.created_at >= active_since,
+        )
+        .limit(1)
+    )
+    return None if attempt_id else question
+
+
+async def _score_quiz_answer(
+    db: AsyncSession,
+    user: User,
+    question: QuizQuestion,
+    user_answer: str,
+) -> QuizAnswerOut:
+    if question.question_type in {"mcq", "fill_blank"}:
+        normalized_answer = user_answer
+        if question.question_type == "mcq" and len(question.answer) == 1:
+            normalized_answer = normalized_answer.strip()[:1]
+        is_correct = (
+            _normalize_answer(normalized_answer)
+            == _normalize_answer(question.answer)
+        )
+        score = 100 if is_correct else 0
+        feedback = "回答正确。" if is_correct else "答案不正确，可以查看详解后重试。"
+    else:
+        result = await chat_json(
+            system=(
+                "评分简答题。只返回 JSON："
+                '{"score":0到100整数,"is_correct":布尔值,"feedback":"简短反馈"}'
+            ),
+            user=(
+                f"题目：{question.question}\n标准答案：{question.answer}\n"
+                f"用户答案：{user_answer}"
+            ),
+        )
+        score = max(0, min(100, int(result.get("score", 0))))
+        is_correct = bool(result.get("is_correct", score >= 70))
+        feedback = str(result.get("feedback") or "已完成评分")
+
+    attempt = QuizAttempt(
+        user_id=user.id,
+        question_id=question.id,
+        user_answer=user_answer,
+        is_correct=is_correct,
+        score=score,
+        feedback=feedback,
+    )
+    db.add(attempt)
+    await db.flush()
+
+    if not is_correct:
+        wrong = await db.scalar(
+            select(WrongQuestion).where(
+                WrongQuestion.user_id == user.id,
+                WrongQuestion.question_id == question.id,
+                WrongQuestion.deleted_at.is_(None),
+            )
+        )
+        if wrong:
+            wrong.user_answer = user_answer
+            wrong.feedback = feedback
+            wrong.updated_at = utc_now()
+        else:
+            db.add(
+                WrongQuestion(
+                    user_id=user.id,
+                    question_id=question.id,
+                    user_answer=user_answer,
+                    feedback=feedback,
+                    difficulty=question.difficulty,
+                )
+            )
+    return QuizAnswerOut(
+        attempt_id=attempt.id,
+        is_correct=is_correct,
+        score=score,
+        feedback=feedback,
+        correct_answer=question.answer,
+    )
+
+
+async def _ensure_question_explanation(
+    question: QuizQuestion,
+) -> str:
+    if not question.explanation:
+        question.explanation = await chat_text(
+            [
+                {
+                    "role": "system",
+                    "content": "请给出简洁、准确、有步骤的题目详解。",
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        f"题目：{question.question}\n答案：{question.answer}\n"
+                        f"提示：{question.hint}"
+                    ),
+                },
+            ]
+        )
+    return question.explanation
+
+
+async def _generate_question(
+    user_id: int,
+    session_id: int,
+    question_type: str | None = None,
+) -> QuizQuestion:
     async with async_session() as db:
         recycled = await db.scalar(
             select(QuizQuestion)
@@ -1279,6 +1796,7 @@ async def _generate_question(user_id: int, session_id: int) -> QuizQuestion:
             .limit(1)
         )
         if recycled:
+            recycled.session_id = session_id
             recycled.times_used += 1
             recycled.last_used_at = utc_now()
             await db.commit()
@@ -1302,7 +1820,9 @@ async def _generate_question(user_id: int, session_id: int) -> QuizQuestion:
     if not sources:
         raise HTTPException(status_code=409, detail="知识库为空，无法生成题目")
 
-    question_type = random.choice(["mcq", "fill_blank", "short_answer"])
+    question_type = question_type or random.choice(
+        ["mcq", "fill_blank", "short_answer"]
+    )
     source_text = await load_entry_search_text_map(
         [source.id for source in sources]
     )
@@ -1410,42 +1930,8 @@ async def answer_question(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> QuizAnswerOut:
-    question = await db.get(QuizQuestion, question_id)
-    if not question or question.user_id != user.id:
-        raise HTTPException(status_code=404, detail="题目不存在")
-
-    if question.question_type in {"mcq", "fill_blank"}:
-        user_answer = payload.answer
-        if question.question_type == "mcq" and len(question.answer) == 1:
-            user_answer = user_answer.strip()[:1]
-        is_correct = _normalize_answer(user_answer) == _normalize_answer(question.answer)
-        score = 100 if is_correct else 0
-        feedback = "回答正确。" if is_correct else "答案不正确，可以查看详解后重试。"
-    else:
-        result = await chat_json(
-            system=(
-                "评分简答题。只返回 JSON："
-                '{"score":0到100整数,"is_correct":布尔值,"feedback":"简短反馈"}'
-            ),
-            user=(
-                f"题目：{question.question}\n标准答案：{question.answer}\n"
-                f"用户答案：{payload.answer}"
-            ),
-        )
-        score = max(0, min(100, int(result.get("score", 0))))
-        is_correct = bool(result.get("is_correct", score >= 70))
-        feedback = str(result.get("feedback") or "已完成评分")
-
-    attempt = QuizAttempt(
-        user_id=user.id,
-        question_id=question.id,
-        user_answer=payload.answer,
-        is_correct=is_correct,
-        score=score,
-        feedback=feedback,
-    )
-    db.add(attempt)
-    await db.flush()
+    question = await _owned_question(db, question_id, user.id)
+    result = await _score_quiz_answer(db, user, question, payload.answer)
 
     session = await _owned_session(db, question.session_id, user.id)
     db.add(
@@ -1460,48 +1946,19 @@ async def answer_question(
         ChatMessage(
             session_id=session.id,
             role="assistant",
-            content=f"得分：{score}。{feedback}",
+            content=f"得分：{result.score}。{result.feedback}",
             extra={
                 "kind": "quiz_result",
                 "question_id": question.id,
-                "is_correct": is_correct,
-                "score": score,
+                "is_correct": result.is_correct,
+                "score": result.score,
             },
         )
     )
     session.updated_at = utc_now()
 
-    if not is_correct:
-        wrong = await db.scalar(
-            select(WrongQuestion).where(
-                WrongQuestion.user_id == user.id,
-                WrongQuestion.question_id == question.id,
-                WrongQuestion.deleted_at.is_(None),
-            )
-        )
-        if wrong:
-            wrong.user_answer = payload.answer
-            wrong.feedback = feedback
-            wrong.updated_at = utc_now()
-        else:
-            db.add(
-                WrongQuestion(
-                    user_id=user.id,
-                    question_id=question.id,
-                    user_answer=payload.answer,
-                    feedback=feedback,
-                    difficulty=question.difficulty,
-                )
-            )
-
     await db.commit()
-    return QuizAnswerOut(
-        attempt_id=attempt.id,
-        is_correct=is_correct,
-        score=score,
-        feedback=feedback,
-        correct_answer=question.answer,
-    )
+    return result
 
 
 @router.post("/questions/{question_id}/explanation", response_model=ExplanationOut)
@@ -1510,38 +1967,23 @@ async def question_explanation(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ExplanationOut:
-    question = await db.get(QuizQuestion, question_id)
-    if not question or question.user_id != user.id:
-        raise HTTPException(status_code=404, detail="题目不存在")
-    if not question.explanation:
-        question.explanation = await chat_text(
-            [
-                {
-                    "role": "system",
-                    "content": "请给出简洁、准确、有步骤的题目详解。",
-                },
-                {
-                    "role": "user",
-                    "content": (
-                        f"题目：{question.question}\n答案：{question.answer}\n"
-                        f"提示：{question.hint}"
-                    ),
-                },
-            ]
-        )
+    question = await _owned_question(db, question_id, user.id)
+    missing_explanation = not question.explanation
+    explanation = await _ensure_question_explanation(question)
+    if missing_explanation:
         session = await db.get(ChatSession, question.session_id)
         db.add(
             ChatMessage(
                 session_id=question.session_id,
                 role="assistant",
-                content=f"题目详解：{question.explanation}",
+                content=f"题目详解：{explanation}",
                 extra={"kind": "quiz_explanation", "question_id": question.id},
             )
         )
         if session:
             session.updated_at = utc_now()
         await db.commit()
-    return ExplanationOut(explanation=question.explanation)
+    return ExplanationOut(explanation=explanation)
 
 
 async def _wrong_question_out(db: AsyncSession, wrong: WrongQuestion) -> WrongQuestionOut:

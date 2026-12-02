@@ -76,6 +76,25 @@ def _message_content(message: dict[str, Any]) -> str:
     return ""
 
 
+def _first_choice(payload: dict[str, Any]) -> dict[str, Any]:
+    choices = payload.get("choices")
+    if not isinstance(choices, list) or not choices:
+        error = payload.get("error")
+        raise RuntimeError(
+            f"模型响应缺少 choices：{error or payload}"
+        )
+    return choices[0]
+
+
+def _stream_delta(payload: dict[str, Any]) -> str:
+    choices = payload.get("choices")
+    if not isinstance(choices, list) or not choices:
+        return ""
+    delta = choices[0].get("delta") or {}
+    content = delta.get("content")
+    return content if isinstance(content, str) else ""
+
+
 def empty_usage() -> dict[str, int]:
     return {
         "prompt_tokens": 0,
@@ -123,7 +142,7 @@ async def _chat_completion(
     response.raise_for_status()
     payload = response.json()
     _record_usage(usage, payload)
-    choice = payload["choices"][0]
+    choice = _first_choice(payload)
     return _message_content(choice.get("message") or {}), choice.get("finish_reason")
 
 
@@ -209,7 +228,8 @@ async def chat_text(messages: list[dict[str, str]], temperature: float = 0.3) ->
         },
     )
     response.raise_for_status()
-    return response.json()["choices"][0]["message"]["content"]
+    choice = _first_choice(response.json())
+    return _message_content(choice.get("message") or {})
 
 
 async def stream_chat(
@@ -235,7 +255,7 @@ async def stream_chat(
             if not data or data == "[DONE]":
                 continue
             payload = json.loads(data)
-            delta = payload["choices"][0].get("delta", {}).get("content")
+            delta = _stream_delta(payload)
             if delta:
                 yield delta
 
@@ -254,5 +274,8 @@ async def embed_texts(texts: list[str]) -> list[list[float]]:
     )
     response.raise_for_status()
 
-    data = sorted(response.json()["data"], key=lambda item: item["index"])
+    data = response.json().get("data")
+    if not isinstance(data, list) or not data:
+        raise RuntimeError("Embedding 接口没有返回向量")
+    data = sorted(data, key=lambda item: item["index"])
     return [item["embedding"] for item in data]
