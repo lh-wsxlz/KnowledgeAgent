@@ -31,15 +31,16 @@ async def close_client() -> None:
     _client = None
 
 
-def _endpoint(path: str) -> str:
-    return f"{settings.OPENAI_BASE_URL.rstrip('/')}/{path.lstrip('/')}"
+def _endpoint(path: str, base_url: str | None = None) -> str:
+    return f"{(base_url or settings.OPENAI_BASE_URL).rstrip('/')}/{path.lstrip('/')}"
 
 
-def _headers() -> dict[str, str]:
-    if not settings.OPENAI_API_KEY:
-        raise RuntimeError("未配置 OPENAI_API_KEY")
+def _headers(api_key: str | None = None) -> dict[str, str]:
+    key = api_key or settings.OPENAI_API_KEY
+    if not key:
+        raise RuntimeError("未配置模型 API Key")
     return {
-        "Authorization": f"Bearer {settings.OPENAI_API_KEY}",
+        "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
     }
 
@@ -244,8 +245,8 @@ async def embed_texts(texts: list[str]) -> list[list[float]]:
         return []
 
     response = await get_client().post(
-        _endpoint("embeddings"),
-        headers=_headers(),
+        _endpoint("embeddings", settings.embedding_base_url),
+        headers=_headers(settings.embedding_api_key),
         json={
             "model": settings.OPENAI_EMBEDDING_MODEL,
             "input": texts,

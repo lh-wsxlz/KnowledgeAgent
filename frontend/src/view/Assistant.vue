@@ -60,6 +60,12 @@ function attachmentSummary(message: ChatMessage) {
   return `已附加文本 · ${attachment.characters} 字`
 }
 
+function isKeywordFallback(message: ChatMessage) {
+  return message.citations?.some(
+    (citation) => citation.retrieval_mode === 'keyword_fallback',
+  )
+}
+
 function notifyReviewStatusChanged(actionType: string) {
   if (actionType === 'approve_review' || actionType === 'reject_review') {
     window.dispatchEvent(new Event('review-status-changed'))
@@ -607,6 +613,9 @@ watch(() => route.query.mode, handleRouteMode)
               知识#{{ citation.id }} · {{ citation.title }}
             </span>
           </div>
+          <p v-if="isKeywordFallback(message)" class="retrieval-notice">
+            Embedding 服务不可用，本次使用关键词降级检索
+          </p>
           <div
             v-if="message.extra?.kind === 'agent' && message.extra?.result_type === 'pending_action'"
             class="agent-action"
@@ -1006,6 +1015,13 @@ watch(() => route.query.mode, handleRouteMode)
   background: var(--accent-soft);
   color: var(--accent-strong);
   font-size: 10px;
+}
+
+.retrieval-notice {
+  margin: 8px 0 0;
+  color: #8a6422;
+  font-size: 10px;
+  line-height: 1.5;
 }
 
 .agent-action {

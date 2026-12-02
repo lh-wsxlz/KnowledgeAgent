@@ -113,8 +113,28 @@ cp .env.example .env
 OPENAI_API_KEY=...
 OPENAI_BASE_URL=https://api.openai.com/v1
 OPENAI_MODEL=...
+OPENAI_EMBEDDING_BASE_URL=https://api.openai.com/v1
+OPENAI_EMBEDDING_API_KEY=...
 OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 ```
+
+聊天模型和 Embedding 模型可以使用不同供应商。未配置
+`OPENAI_EMBEDDING_BASE_URL` 和 `OPENAI_EMBEDDING_API_KEY` 时，会回退到通用
+`OPENAI_BASE_URL` 和 `OPENAI_API_KEY`。
+
+没有云端 Embedding 服务时，可以使用本地 Ollama：
+
+```bash
+ollama pull bge-m3
+```
+
+```text
+OPENAI_EMBEDDING_BASE_URL=http://host.docker.internal:11434/v1
+OPENAI_EMBEDDING_API_KEY=ollama
+OPENAI_EMBEDDING_MODEL=bge-m3
+```
+
+本地直接运行后端时，将地址改为 `http://127.0.0.1:11434/v1`。
 
 正式公网部署还应：
 
@@ -185,6 +205,25 @@ npm run dev
 cd backend
 python -m unittest discover -s tests -p "test_*.py"
 ```
+
+检索质量测评：
+
+```bash
+cd backend
+python -m evals.run_rag_eval --mode auto
+```
+
+测试集说明和最近报告见 [`backend/evals/README.md`](backend/evals/README.md)。
+
+为已有已审核知识补齐向量：
+
+```bash
+cd backend
+python -m scripts.backfill_embeddings --dry-run
+python -m scripts.backfill_embeddings
+```
+
+`--force` 可以重新生成已有向量，`--user-id` 可以只处理指定用户。
 
 ```bash
 cd frontend

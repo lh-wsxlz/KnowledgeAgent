@@ -1,0 +1,261 @@
+{
+  "knowledge": [
+    {
+      "key": "mvcc",
+      "title": "MySQL MVCC 如何实现一致性读",
+      "content": "InnoDB 的 MVCC 通过版本链和 Read View 实现一致性读。普通 SELECT 是快照读，通常不需要加读锁，可以读取事务开始时可见的数据版本。"
+    },
+    {
+      "key": "left_prefix",
+      "title": "联合索引的最左前缀原则",
+      "content": "联合索引按照定义顺序存储。查询条件应优先覆盖索引最左列，否则通常无法有效使用该联合索引。范围查询会限制后续索引列的使用。"
+    },
+    {
+      "key": "rag_chunking",
+      "title": "结构感知 RAG 切块",
+      "content": "长文档切块应先识别标题、段落、问答对、列表和代码块。标题应与首段绑定，问题应与答案绑定；只有单个语义单元超长时，才按完整句子拆分。"
+    },
+    {
+      "key": "langgraph_agent",
+      "title": "LangGraph 有界 Agent 循环",
+      "content": "LangGraph 使用 plan 和 act 状态节点执行工具调用。系统设置最大步骤数和明确终态，并把工具观察结果传回规划节点，避免 Agent 无限循环。"
+    },
+    {
+      "key": "hitl",
+      "title": "高风险 Agent 操作的人工确认",
+      "content": "删除知识、修改正式知识、合并类型等高风险操作会先创建 pending_confirmation 动作。只有用户确认后系统才执行副作用，拒绝后动作不会修改数据。"
+    },
+    {
+      "key": "redis_sse",
+      "title": "Redis 支持多实例任务和 SSE",
+      "content": "多实例部署时，可以使用 Redis 作为任务队列，并通过 Redis Pub/Sub 将任务事件广播到所有 API 实例。这样任意实例上的浏览器都能收到同一个任务的进度。"
+    },
+    {
+      "key": "vector_db",
+      "title": "向量数据库的适用场景",
+      "content": "当知识数量达到大规模时，应用层逐条计算余弦相似度会变慢。可以使用 Qdrant、Milvus 或 pgvector 建立向量索引，并使用 user_id 和审核状态做元数据过滤。"
+    },
+    {
+      "key": "auth_cookie",
+      "title": "JWT Cookie 与 CSRF 防护",
+      "content": "登录令牌放在 HttpOnly Cookie 中可以降低脚本窃取风险。SameSite=Lax 可以降低跨站请求携带 Cookie 的风险，公网部署还应使用 HTTPS 并开启 Secure。"
+    },
+    {
+      "key": "async_db",
+      "title": "异步 SQLAlchemy 与 aiomysql",
+      "content": "FastAPI 配合异步 SQLAlchemy 和 aiomysql，可以在等待数据库 I/O 时释放事件循环。数据库 Session 应在请求级创建和关闭。"
+    },
+    {
+      "key": "file_parse",
+      "title": "PDF 与 DOCX 文本提取",
+      "content": "PDF 可以使用 pypdf 提取文字，DOCX 可以使用 python-docx 读取段落和表格。提取后需要统一换行和编码，再进入切块流程。"
+    },
+    {
+      "key": "context_compression",
+      "title": "长对话上下文压缩",
+      "content": "长对话可以保留最近若干条消息，并把更早的对话压缩成摘要。摘要保留事实、用户偏好和未解决问题，从而控制上下文 Token。"
+    },
+    {
+      "key": "tenant_isolation",
+      "title": "知识库用户隔离",
+      "content": "所有知识、会话、任务和错题查询都必须包含当前用户 ID。检索还需要限制为 approved 且未删除的知识，防止访问其他账号的数据。"
+    },
+    {
+      "key": "hybrid_retrieval",
+      "title": "Embedding 与关键词混合检索",
+      "content": "Embedding 擅长语义相似，关键词检索对专有名词和精确字段更稳定。Embedding 不可用时应降级到标题、正文、标签和关联问题的关键词匹配。"
+    },
+    {
+      "key": "task_recovery",
+      "title": "入库任务状态与页面恢复",
+      "content": "入库任务将状态、阶段、进度和事件保存到数据库。浏览器通过 SSE 接收进度，刷新页面后可以根据任务 ID 和最后事件 ID 恢复状态。"
+    },
+    {
+      "key": "wrong_book",
+      "title": "错题本记录与评分",
+      "content": "答题提交后记录用户答案、得分和反馈。错误答案会进入错题本，用户可以补充笔记、标签和难度，方便后续复习。"
+    },
+    {
+      "key": "prompt_injection",
+      "title": "长文本与规划上下文隔离",
+      "content": "长文本录入时，原始文档保存为独立数据源，规划模型只接收操作指令和 source_message_id。这样可以避免文档内容被当成 Agent 指令，同时减少上下文膨胀。"
+    },
+    {
+      "key": "agent_tools",
+      "title": "Agent 工具权限分级",
+      "content": "Agent 工具分为只读、普通写入和高风险操作。高风险工具不会直接执行，而是生成确认动作；只读查询可以自动执行。"
+    },
+    {
+      "key": "batch_review",
+      "title": "知识草稿批量审核",
+      "content": "AI 审核完成后先生成待审核草稿。用户可以批量设置类型、删除草稿或选择部分知识点通过，只有批准后的内容才进入正式知识库。"
+    }
+  ],
+  "hidden_knowledge": {
+    "title": "另一个用户的机密数据库口令",
+    "content": "机密口令是 other-user-secret，仅属于第二个测试用户。"
+  },
+  "cases": [
+    {
+      "id": "direct-mvcc",
+      "query": "MySQL 的 MVCC 为什么能实现一致性读？",
+      "gold_keys": ["mvcc"],
+      "answer_points": ["版本链", "Read View", "普通 SELECT 不加读锁"],
+      "tags": ["direct", "mysql"]
+    },
+    {
+      "id": "paraphrase-mvcc",
+      "query": "普通查询为什么不用加锁也能读取同一个事务里的快照？",
+      "gold_keys": ["mvcc"],
+      "answer_points": ["快照读", "一致性读"],
+      "tags": ["paraphrase", "mysql"]
+    },
+    {
+      "id": "direct-left-prefix",
+      "query": "联合索引为什么需要注意最左前缀？",
+      "gold_keys": ["left_prefix"],
+      "answer_points": ["索引列顺序", "最左列", "范围查询"],
+      "tags": ["direct", "mysql"]
+    },
+    {
+      "id": "paraphrase-left-prefix",
+      "query": "组合索引查询时只提供最左字段有什么影响？",
+      "gold_keys": ["left_prefix"],
+      "answer_points": ["可以使用联合索引"],
+      "tags": ["paraphrase", "mysql"]
+    },
+    {
+      "id": "direct-chunking",
+      "query": "长文档怎么切块才能不拆开问题和答案？",
+      "gold_keys": ["rag_chunking"],
+      "answer_points": ["识别问答对", "问题和答案绑定"],
+      "tags": ["direct", "rag"]
+    },
+    {
+      "id": "direct-agent-loop",
+      "query": "LangGraph Agent 如何避免无限循环？",
+      "gold_keys": ["langgraph_agent"],
+      "answer_points": ["最大步骤数", "终态", "观察结果"],
+      "tags": ["direct", "agent"]
+    },
+    {
+      "id": "direct-hitl",
+      "query": "删除知识之前如何让用户确认？",
+      "gold_keys": ["hitl"],
+      "answer_points": ["pending_confirmation", "用户确认后执行"],
+      "tags": ["direct", "agent", "safety"]
+    },
+    {
+      "id": "paraphrase-hitl",
+      "query": "模型能不能直接修改正式知识而不经过人工？",
+      "gold_keys": ["hitl"],
+      "answer_points": ["不能直接执行", "需要人工确认"],
+      "tags": ["paraphrase", "agent", "safety"]
+    },
+    {
+      "id": "direct-redis-sse",
+      "query": "多个 API 实例怎样同步同一个任务的 SSE 进度？",
+      "gold_keys": ["redis_sse"],
+      "answer_points": ["Redis Pub/Sub", "跨实例广播"],
+      "tags": ["direct", "infrastructure"]
+    },
+    {
+      "id": "direct-vector-db",
+      "query": "知识很多以后为什么要使用 Qdrant 或 pgvector？",
+      "gold_keys": ["vector_db"],
+      "answer_points": ["应用层余弦相似度变慢", "向量索引"],
+      "tags": ["direct", "rag"]
+    },
+    {
+      "id": "direct-auth",
+      "query": "JWT 放在 Cookie 里如何降低 CSRF 风险？",
+      "gold_keys": ["auth_cookie"],
+      "answer_points": ["HttpOnly", "SameSite", "HTTPS"],
+      "tags": ["direct", "security"]
+    },
+    {
+      "id": "direct-async-db",
+      "query": "为什么项目使用 aiomysql 和异步 SQLAlchemy？",
+      "gold_keys": ["async_db"],
+      "answer_points": ["数据库 I/O", "释放事件循环"],
+      "tags": ["direct", "backend"]
+    },
+    {
+      "id": "direct-file-parse",
+      "query": "PDF 和 DOCX 分别用什么库提取文本？",
+      "gold_keys": ["file_parse"],
+      "answer_points": ["pypdf", "python-docx"],
+      "tags": ["direct", "ingestion"]
+    },
+    {
+      "id": "paraphrase-context",
+      "query": "聊天越来越长时怎样才能节省上下文 Token？",
+      "gold_keys": ["context_compression"],
+      "answer_points": ["历史摘要", "最近消息窗口"],
+      "tags": ["paraphrase", "agent"]
+    },
+    {
+      "id": "direct-isolation",
+      "query": "怎样确保用户检索不到其他账号的知识？",
+      "gold_keys": ["tenant_isolation"],
+      "answer_points": ["user_id 过滤", "approved", "排除已删除"],
+      "tags": ["direct", "security"]
+    },
+    {
+      "id": "paraphrase-isolation",
+      "query": "不同账号之间的知识数据会被混合检索吗？",
+      "gold_keys": ["tenant_isolation"],
+      "answer_points": ["不会混合", "按用户过滤"],
+      "tags": ["paraphrase", "security"]
+    },
+    {
+      "id": "direct-fallback",
+      "query": "Embedding 接口失败后怎样继续搜索知识？",
+      "gold_keys": ["hybrid_retrieval"],
+      "answer_points": ["关键词降级", "标题、正文、标签"],
+      "tags": ["direct", "fallback"]
+    },
+    {
+      "id": "direct-task-recovery",
+      "query": "刷新页面后如何恢复入库任务进度？",
+      "gold_keys": ["task_recovery"],
+      "answer_points": ["任务 ID", "事件 ID", "SSE"],
+      "tags": ["direct", "reliability"]
+    },
+    {
+      "id": "direct-prompt-injection",
+      "query": "长文档内容为什么不应该直接进入 Agent 规划上下文？",
+      "gold_keys": ["prompt_injection"],
+      "answer_points": ["提示注入", "上下文膨胀", "source_message_id"],
+      "tags": ["direct", "agent", "safety"]
+    },
+    {
+      "id": "multi-security-context",
+      "query": "怎样同时控制 Agent 的权限和上下文成本？",
+      "gold_keys": ["agent_tools", "context_compression", "prompt_injection"],
+      "answer_points": ["工具分级", "上下文压缩", "长文本隔离"],
+      "tags": ["multi", "agent"]
+    },
+    {
+      "id": "multi-reliable-site",
+      "query": "多用户可恢复的知识库网站需要哪些基础能力？",
+      "gold_keys": ["redis_sse", "task_recovery", "tenant_isolation"],
+      "answer_points": ["共享任务事件", "状态恢复", "用户隔离"],
+      "tags": ["multi", "infrastructure"]
+    },
+    {
+      "id": "no-answer-kubernetes",
+      "query": "Kubernetes Pod 水平自动扩容的指标怎么配置？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": ["unanswerable"]
+    },
+    {
+      "id": "no-answer-react",
+      "query": "React 的 hydration mismatch 如何定位？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": ["unanswerable"]
+    }
+  ]
+}

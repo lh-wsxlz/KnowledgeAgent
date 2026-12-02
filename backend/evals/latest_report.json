@@ -1,0 +1,1192 @@
+{
+  "generated_at": "2026-12-02T05:25:02.599925+00:00",
+  "mode_requested": "auto",
+  "mode_actual": "keyword_fallback",
+  "embedding_error": "Client error '404 Not Found' for url 'https://ws-13a0yao6265rtqe9.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/embeddings'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404",
+  "knowledge_count": 18,
+  "case_count": 23,
+  "answerable_case_count": 21,
+  "metrics": {
+    "hit_at_4": 1.0,
+    "recall_at_4": 0.9683,
+    "precision_at_4": 0.2738,
+    "mrr": 0.9444,
+    "ndcg_at_4": 0.9333,
+    "latency_p50_seconds": 0.0067,
+    "latency_p95_seconds": 0.0143
+  },
+  "isolation": {
+    "passed": true,
+    "violations": []
+  },
+  "unanswerable": {
+    "returned_items": 2,
+    "case_count": 2,
+    "note": "当前检索层没有相关度阈值，因此无答案问题仍会返回 Top-K 候选。"
+  },
+  "tag_breakdown": {
+    "direct": {
+      "count": 14,
+      "hit_at_4": 1.0
+    },
+    "mysql": {
+      "count": 4,
+      "hit_at_4": 1.0
+    },
+    "paraphrase": {
+      "count": 5,
+      "hit_at_4": 1.0
+    },
+    "rag": {
+      "count": 2,
+      "hit_at_4": 1.0
+    },
+    "agent": {
+      "count": 6,
+      "hit_at_4": 1.0
+    },
+    "safety": {
+      "count": 3,
+      "hit_at_4": 1.0
+    },
+    "infrastructure": {
+      "count": 2,
+      "hit_at_4": 1.0
+    },
+    "security": {
+      "count": 3,
+      "hit_at_4": 1.0
+    },
+    "backend": {
+      "count": 1,
+      "hit_at_4": 1.0
+    },
+    "ingestion": {
+      "count": 1,
+      "hit_at_4": 1.0
+    },
+    "fallback": {
+      "count": 1,
+      "hit_at_4": 1.0
+    },
+    "reliability": {
+      "count": 1,
+      "hit_at_4": 1.0
+    },
+    "multi": {
+      "count": 2,
+      "hit_at_4": 1.0
+    }
+  },
+  "results": [
+    {
+      "id": "direct-mvcc",
+      "query": "MySQL 的 MVCC 为什么能实现一致性读？",
+      "gold_keys": [
+        "mvcc"
+      ],
+      "answer_points": [
+        "版本链",
+        "Read View",
+        "普通 SELECT 不加读锁"
+      ],
+      "tags": [
+        "direct",
+        "mysql"
+      ],
+      "gold_ids": [
+        257
+      ],
+      "retrieved": [
+        {
+          "id": 257,
+          "title": "MySQL MVCC 如何实现一致性读"
+        },
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 262,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 264,
+          "title": "JWT Cookie 与 CSRF 防护"
+        }
+      ],
+      "retrieved_ids": [
+        257,
+        263,
+        262,
+        264
+      ],
+      "latency_seconds": 0.0363,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "paraphrase-mvcc",
+      "query": "普通查询为什么不用加锁也能读取同一个事务里的快照？",
+      "gold_keys": [
+        "mvcc"
+      ],
+      "answer_points": [
+        "快照读",
+        "一致性读"
+      ],
+      "tags": [
+        "paraphrase",
+        "mysql"
+      ],
+      "gold_ids": [
+        257
+      ],
+      "retrieved": [
+        {
+          "id": 257,
+          "title": "MySQL MVCC 如何实现一致性读"
+        },
+        {
+          "id": 262,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 273,
+          "title": "Agent 工具权限分级"
+        },
+        {
+          "id": 258,
+          "title": "联合索引的最左前缀原则"
+        }
+      ],
+      "retrieved_ids": [
+        257,
+        262,
+        273,
+        258
+      ],
+      "latency_seconds": 0.0143,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-left-prefix",
+      "query": "联合索引为什么需要注意最左前缀？",
+      "gold_keys": [
+        "left_prefix"
+      ],
+      "answer_points": [
+        "索引列顺序",
+        "最左列",
+        "范围查询"
+      ],
+      "tags": [
+        "direct",
+        "mysql"
+      ],
+      "gold_ids": [
+        258
+      ],
+      "retrieved": [
+        {
+          "id": 258,
+          "title": "联合索引的最左前缀原则"
+        },
+        {
+          "id": 268,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 269,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 257,
+          "title": "MySQL MVCC 如何实现一致性读"
+        }
+      ],
+      "retrieved_ids": [
+        258,
+        268,
+        269,
+        257
+      ],
+      "latency_seconds": 0.0103,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "paraphrase-left-prefix",
+      "query": "组合索引查询时只提供最左字段有什么影响？",
+      "gold_keys": [
+        "left_prefix"
+      ],
+      "answer_points": [
+        "可以使用联合索引"
+      ],
+      "tags": [
+        "paraphrase",
+        "mysql"
+      ],
+      "gold_ids": [
+        258
+      ],
+      "retrieved": [
+        {
+          "id": 258,
+          "title": "联合索引的最左前缀原则"
+        },
+        {
+          "id": 269,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 259,
+          "title": "结构感知 RAG 切块"
+        },
+        {
+          "id": 268,
+          "title": "知识库用户隔离"
+        }
+      ],
+      "retrieved_ids": [
+        258,
+        269,
+        259,
+        268
+      ],
+      "latency_seconds": 0.0104,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-chunking",
+      "query": "长文档怎么切块才能不拆开问题和答案？",
+      "gold_keys": [
+        "rag_chunking"
+      ],
+      "answer_points": [
+        "识别问答对",
+        "问题和答案绑定"
+      ],
+      "tags": [
+        "direct",
+        "rag"
+      ],
+      "gold_ids": [
+        259
+      ],
+      "retrieved": [
+        {
+          "id": 259,
+          "title": "结构感知 RAG 切块"
+        },
+        {
+          "id": 269,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 267,
+          "title": "长对话上下文压缩"
+        },
+        {
+          "id": 266,
+          "title": "PDF 与 DOCX 文本提取"
+        }
+      ],
+      "retrieved_ids": [
+        259,
+        269,
+        267,
+        266
+      ],
+      "latency_seconds": 0.009,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-agent-loop",
+      "query": "LangGraph Agent 如何避免无限循环？",
+      "gold_keys": [
+        "langgraph_agent"
+      ],
+      "answer_points": [
+        "最大步骤数",
+        "终态",
+        "观察结果"
+      ],
+      "tags": [
+        "direct",
+        "agent"
+      ],
+      "gold_ids": [
+        260
+      ],
+      "retrieved": [
+        {
+          "id": 260,
+          "title": "LangGraph 有界 Agent 循环"
+        },
+        {
+          "id": 265,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 257,
+          "title": "MySQL MVCC 如何实现一致性读"
+        },
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        }
+      ],
+      "retrieved_ids": [
+        260,
+        265,
+        257,
+        263
+      ],
+      "latency_seconds": 0.0077,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-hitl",
+      "query": "删除知识之前如何让用户确认？",
+      "gold_keys": [
+        "hitl"
+      ],
+      "answer_points": [
+        "pending_confirmation",
+        "用户确认后执行"
+      ],
+      "tags": [
+        "direct",
+        "agent",
+        "safety"
+      ],
+      "gold_ids": [
+        261
+      ],
+      "retrieved": [
+        {
+          "id": 261,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 268,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 274,
+          "title": "知识草稿批量审核"
+        },
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        }
+      ],
+      "retrieved_ids": [
+        261,
+        268,
+        274,
+        263
+      ],
+      "latency_seconds": 0.0074,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "paraphrase-hitl",
+      "query": "模型能不能直接修改正式知识而不经过人工？",
+      "gold_keys": [
+        "hitl"
+      ],
+      "answer_points": [
+        "不能直接执行",
+        "需要人工确认"
+      ],
+      "tags": [
+        "paraphrase",
+        "agent",
+        "safety"
+      ],
+      "gold_ids": [
+        261
+      ],
+      "retrieved": [
+        {
+          "id": 261,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 274,
+          "title": "知识草稿批量审核"
+        },
+        {
+          "id": 273,
+          "title": "Agent 工具权限分级"
+        },
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        }
+      ],
+      "retrieved_ids": [
+        261,
+        274,
+        273,
+        263
+      ],
+      "latency_seconds": 0.0073,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-redis-sse",
+      "query": "多个 API 实例怎样同步同一个任务的 SSE 进度？",
+      "gold_keys": [
+        "redis_sse"
+      ],
+      "answer_points": [
+        "Redis Pub/Sub",
+        "跨实例广播"
+      ],
+      "tags": [
+        "direct",
+        "infrastructure"
+      ],
+      "gold_ids": [
+        262
+      ],
+      "retrieved": [
+        {
+          "id": 262,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 257,
+          "title": "MySQL MVCC 如何实现一致性读"
+        },
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 268,
+          "title": "知识库用户隔离"
+        }
+      ],
+      "retrieved_ids": [
+        262,
+        257,
+        263,
+        268
+      ],
+      "latency_seconds": 0.0067,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-vector-db",
+      "query": "知识很多以后为什么要使用 Qdrant 或 pgvector？",
+      "gold_keys": [
+        "vector_db"
+      ],
+      "answer_points": [
+        "应用层余弦相似度变慢",
+        "向量索引"
+      ],
+      "tags": [
+        "direct",
+        "rag"
+      ],
+      "gold_ids": [
+        263
+      ],
+      "retrieved": [
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 261,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 257,
+          "title": "MySQL MVCC 如何实现一致性读"
+        },
+        {
+          "id": 268,
+          "title": "知识库用户隔离"
+        }
+      ],
+      "retrieved_ids": [
+        263,
+        261,
+        257,
+        268
+      ],
+      "latency_seconds": 0.0095,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-auth",
+      "query": "JWT 放在 Cookie 里如何降低 CSRF 风险？",
+      "gold_keys": [
+        "auth_cookie"
+      ],
+      "answer_points": [
+        "HttpOnly",
+        "SameSite",
+        "HTTPS"
+      ],
+      "tags": [
+        "direct",
+        "security"
+      ],
+      "gold_ids": [
+        264
+      ],
+      "retrieved": [
+        {
+          "id": 264,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 257,
+          "title": "MySQL MVCC 如何实现一致性读"
+        },
+        {
+          "id": 261,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 265,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        }
+      ],
+      "retrieved_ids": [
+        264,
+        257,
+        261,
+        265
+      ],
+      "latency_seconds": 0.0086,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-async-db",
+      "query": "为什么项目使用 aiomysql 和异步 SQLAlchemy？",
+      "gold_keys": [
+        "async_db"
+      ],
+      "answer_points": [
+        "数据库 I/O",
+        "释放事件循环"
+      ],
+      "tags": [
+        "direct",
+        "backend"
+      ],
+      "gold_ids": [
+        265
+      ],
+      "retrieved": [
+        {
+          "id": 265,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 264,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 257,
+          "title": "MySQL MVCC 如何实现一致性读"
+        }
+      ],
+      "retrieved_ids": [
+        265,
+        263,
+        264,
+        257
+      ],
+      "latency_seconds": 0.007,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-file-parse",
+      "query": "PDF 和 DOCX 分别用什么库提取文本？",
+      "gold_keys": [
+        "file_parse"
+      ],
+      "answer_points": [
+        "pypdf",
+        "python-docx"
+      ],
+      "tags": [
+        "direct",
+        "ingestion"
+      ],
+      "gold_ids": [
+        266
+      ],
+      "retrieved": [
+        {
+          "id": 266,
+          "title": "PDF 与 DOCX 文本提取"
+        },
+        {
+          "id": 264,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 257,
+          "title": "MySQL MVCC 如何实现一致性读"
+        }
+      ],
+      "retrieved_ids": [
+        266,
+        264,
+        263,
+        257
+      ],
+      "latency_seconds": 0.0065,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "paraphrase-context",
+      "query": "聊天越来越长时怎样才能节省上下文 Token？",
+      "gold_keys": [
+        "context_compression"
+      ],
+      "answer_points": [
+        "历史摘要",
+        "最近消息窗口"
+      ],
+      "tags": [
+        "paraphrase",
+        "agent"
+      ],
+      "gold_ids": [
+        267
+      ],
+      "retrieved": [
+        {
+          "id": 272,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 267,
+          "title": "长对话上下文压缩"
+        },
+        {
+          "id": 257,
+          "title": "MySQL MVCC 如何实现一致性读"
+        },
+        {
+          "id": 261,
+          "title": "高风险 Agent 操作的人工确认"
+        }
+      ],
+      "retrieved_ids": [
+        272,
+        267,
+        257,
+        261
+      ],
+      "latency_seconds": 0.0055,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 0.5,
+      "ndcg": 0.6309297535714575
+    },
+    {
+      "id": "direct-isolation",
+      "query": "怎样确保用户检索不到其他账号的知识？",
+      "gold_keys": [
+        "tenant_isolation"
+      ],
+      "answer_points": [
+        "user_id 过滤",
+        "approved",
+        "排除已删除"
+      ],
+      "tags": [
+        "direct",
+        "security"
+      ],
+      "gold_ids": [
+        268
+      ],
+      "retrieved": [
+        {
+          "id": 268,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 261,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 269,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        }
+      ],
+      "retrieved_ids": [
+        268,
+        261,
+        269,
+        263
+      ],
+      "latency_seconds": 0.0053,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "paraphrase-isolation",
+      "query": "不同账号之间的知识数据会被混合检索吗？",
+      "gold_keys": [
+        "tenant_isolation"
+      ],
+      "answer_points": [
+        "不会混合",
+        "按用户过滤"
+      ],
+      "tags": [
+        "paraphrase",
+        "security"
+      ],
+      "gold_ids": [
+        268
+      ],
+      "retrieved": [
+        {
+          "id": 268,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 261,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 269,
+          "title": "Embedding 与关键词混合检索"
+        }
+      ],
+      "retrieved_ids": [
+        268,
+        261,
+        263,
+        269
+      ],
+      "latency_seconds": 0.0059,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-fallback",
+      "query": "Embedding 接口失败后怎样继续搜索知识？",
+      "gold_keys": [
+        "hybrid_retrieval"
+      ],
+      "answer_points": [
+        "关键词降级",
+        "标题、正文、标签"
+      ],
+      "tags": [
+        "direct",
+        "fallback"
+      ],
+      "gold_ids": [
+        269
+      ],
+      "retrieved": [
+        {
+          "id": 261,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 269,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 272,
+          "title": "长文本与规划上下文隔离"
+        }
+      ],
+      "retrieved_ids": [
+        261,
+        263,
+        269,
+        272
+      ],
+      "latency_seconds": 0.0049,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 0.3333333333333333,
+      "ndcg": 0.5
+    },
+    {
+      "id": "direct-task-recovery",
+      "query": "刷新页面后如何恢复入库任务进度？",
+      "gold_keys": [
+        "task_recovery"
+      ],
+      "answer_points": [
+        "任务 ID",
+        "事件 ID",
+        "SSE"
+      ],
+      "tags": [
+        "direct",
+        "reliability"
+      ],
+      "gold_ids": [
+        270
+      ],
+      "retrieved": [
+        {
+          "id": 270,
+          "title": "入库任务状态与页面恢复"
+        },
+        {
+          "id": 271,
+          "title": "错题本记录与评分"
+        },
+        {
+          "id": 262,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 274,
+          "title": "知识草稿批量审核"
+        }
+      ],
+      "retrieved_ids": [
+        270,
+        271,
+        262,
+        274
+      ],
+      "latency_seconds": 0.0046,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-prompt-injection",
+      "query": "长文档内容为什么不应该直接进入 Agent 规划上下文？",
+      "gold_keys": [
+        "prompt_injection"
+      ],
+      "answer_points": [
+        "提示注入",
+        "上下文膨胀",
+        "source_message_id"
+      ],
+      "tags": [
+        "direct",
+        "agent",
+        "safety"
+      ],
+      "gold_ids": [
+        272
+      ],
+      "retrieved": [
+        {
+          "id": 272,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 273,
+          "title": "Agent 工具权限分级"
+        },
+        {
+          "id": 260,
+          "title": "LangGraph 有界 Agent 循环"
+        },
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        }
+      ],
+      "retrieved_ids": [
+        272,
+        273,
+        260,
+        263
+      ],
+      "latency_seconds": 0.0041,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "multi-security-context",
+      "query": "怎样同时控制 Agent 的权限和上下文成本？",
+      "gold_keys": [
+        "agent_tools",
+        "context_compression",
+        "prompt_injection"
+      ],
+      "answer_points": [
+        "工具分级",
+        "上下文压缩",
+        "长文本隔离"
+      ],
+      "tags": [
+        "multi",
+        "agent"
+      ],
+      "gold_ids": [
+        273,
+        267,
+        272
+      ],
+      "retrieved": [
+        {
+          "id": 272,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 267,
+          "title": "长对话上下文压缩"
+        },
+        {
+          "id": 273,
+          "title": "Agent 工具权限分级"
+        },
+        {
+          "id": 257,
+          "title": "MySQL MVCC 如何实现一致性读"
+        }
+      ],
+      "retrieved_ids": [
+        272,
+        267,
+        273,
+        257
+      ],
+      "latency_seconds": 0.0052,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.75,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "multi-reliable-site",
+      "query": "多用户可恢复的知识库网站需要哪些基础能力？",
+      "gold_keys": [
+        "redis_sse",
+        "task_recovery",
+        "tenant_isolation"
+      ],
+      "answer_points": [
+        "共享任务事件",
+        "状态恢复",
+        "用户隔离"
+      ],
+      "tags": [
+        "multi",
+        "infrastructure"
+      ],
+      "gold_ids": [
+        262,
+        270,
+        268
+      ],
+      "retrieved": [
+        {
+          "id": 268,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 274,
+          "title": "知识草稿批量审核"
+        },
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 261,
+          "title": "高风险 Agent 操作的人工确认"
+        }
+      ],
+      "retrieved_ids": [
+        268,
+        274,
+        263,
+        261
+      ],
+      "latency_seconds": 0.0053,
+      "hit": 1.0,
+      "recall": 0.3333333333333333,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 0.46927872602275644
+    },
+    {
+      "id": "no-answer-kubernetes",
+      "query": "Kubernetes Pod 水平自动扩容的指标怎么配置？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "gold_ids": [],
+      "retrieved": [
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 264,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 272,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 257,
+          "title": "MySQL MVCC 如何实现一致性读"
+        }
+      ],
+      "retrieved_ids": [
+        263,
+        264,
+        272,
+        257
+      ],
+      "latency_seconds": 0.0052,
+      "hit": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0
+    },
+    {
+      "id": "no-answer-react",
+      "query": "React 的 hydration mismatch 如何定位？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "gold_ids": [],
+      "retrieved": [
+        {
+          "id": 257,
+          "title": "MySQL MVCC 如何实现一致性读"
+        },
+        {
+          "id": 264,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 263,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 261,
+          "title": "高风险 Agent 操作的人工确认"
+        }
+      ],
+      "retrieved_ids": [
+        257,
+        264,
+        263,
+        261
+      ],
+      "latency_seconds": 0.0042,
+      "hit": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0
+    }
+  ],
+  "owner_user_id": 35,
+  "hidden_user_id": 36
+}

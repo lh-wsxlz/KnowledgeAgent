@@ -167,7 +167,12 @@ export interface ChatMessage {
   id: number
   role: 'user' | 'assistant'
   content: string
-  citations: Array<{ id: number; title: string; kind: string }> | null
+  citations: Array<{
+    id: number
+    title: string
+    kind: string
+    retrieval_mode?: string
+  }> | null
   extra: Record<string, unknown> | null
   created_at: string
 }

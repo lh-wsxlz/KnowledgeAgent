@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import time
 from collections import OrderedDict
 from pathlib import Path
@@ -39,6 +40,7 @@ from app.services.taxonomy import (
 _background_tasks: set[asyncio.Task] = set()
 _review_cache: OrderedDict[str, dict] = OrderedDict()
 _review_cache_limit = 100
+logger = logging.getLogger(__name__)
 
 
 class IngestState(TypedDict, total=False):
@@ -962,7 +964,12 @@ async def embed_knowledge_items(item_ids: list[int], user_id: int) -> None:
                 for item in items
             ]
         )
-    except Exception:
+    except Exception as exc:
+        logger.warning(
+            "Embedding generation failed for %s knowledge items: %s",
+            len(items),
+            exc,
+        )
         return
 
     async with async_session() as db:

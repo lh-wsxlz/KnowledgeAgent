@@ -68,8 +68,18 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     OPENAI_BASE_URL: str = ""
     OPENAI_MODEL: str = ""
+    OPENAI_EMBEDDING_BASE_URL: str = ""
+    OPENAI_EMBEDDING_API_KEY: str = ""
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
     AI_REQUEST_TIMEOUT: float = 120
+
+    @property
+    def embedding_base_url(self) -> str:
+        return self.OPENAI_EMBEDDING_BASE_URL or self.OPENAI_BASE_URL
+
+    @property
+    def embedding_api_key(self) -> str:
+        return self.OPENAI_EMBEDDING_API_KEY or self.OPENAI_API_KEY
 
     UPLOAD_DIR: Path = BACKEND_DIR / "storage" / "uploads"
     MAX_UPLOAD_BYTES: int = 20 * 1024 * 1024

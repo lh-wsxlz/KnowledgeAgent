@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 import random
 import re
 from collections.abc import AsyncIterator
@@ -52,6 +53,7 @@ from app.services.retrieval import (
 
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
+logger = logging.getLogger(__name__)
 
 
 async def _owned_session(
@@ -248,13 +250,20 @@ async def _execute_agent_tool(
         if not query:
             return "请提供要搜索的问题。", {}
         limit = 8 if tool == "find_similar_knowledge" else 4
-        items = await _retrieve_knowledge(user.id, query, limit=limit)
+        retrieval_meta: dict = {}
+        items = await _retrieve_knowledge(
+            user.id,
+            query,
+            limit=limit,
+            result_meta=retrieval_meta,
+        )
         citations = [
             {
                 "id": item.id,
                 "title": item.title or f"知识 {item.id}",
                 "kind": "similar" if tool == "find_similar_knowledge" and index >= 4 else "knowledge",
                 "confidence": 0.8,
+                "retrieval_mode": retrieval_meta["mode"],
             }
             for index, item in enumerate(items)
         ]
@@ -278,7 +287,11 @@ async def _execute_agent_tool(
                 },
             ]
         )
-        return answer, {"result_type": "answer", "citations": citations}
+        return answer, {
+            "result_type": "answer",
+            "citations": citations,
+            "retrieval": retrieval_meta,
+        }
 
     if tool == "create_knowledge":
         source_message_id = args.get("source_message_id")
@@ -638,6 +651,7 @@ async def _retrieve_knowledge(
     user_id: int,
     query: str,
     limit: int = 4,
+    result_meta: dict | None = None,
 ) -> list[KnowledgeItem]:
     async with async_session() as db:
         items = list(
@@ -654,8 +668,18 @@ async def _retrieve_knowledge(
             ).all()
         )
     if not items:
+        if result_meta is not None:
+            result_meta.update(
+                {
+                    "mode": "no_knowledge",
+                    "embedding_error": None,
+                    "vector_count": 0,
+                }
+            )
         return []
 
+    if result_meta is not None:
+        result_meta["vector_count"] = sum(bool(item.embedding) for item in items)
     try:
         query_vector = (await embed_texts([query]))[0]
         ranked = sorted(
@@ -668,9 +692,30 @@ async def _retrieve_knowledge(
             reverse=True,
         )
         if ranked:
+            if result_meta is not None:
+                result_meta.update(
+                    {
+                        "mode": "embedding",
+                        "embedding_error": None,
+                    }
+                )
             return [item for _, item in ranked[:limit]]
-    except Exception:
-        pass
+        if result_meta is not None:
+            result_meta.update(
+                {
+                    "mode": "keyword_fallback",
+                    "embedding_error": "知识库中没有可用向量",
+                }
+            )
+    except Exception as exc:
+        logger.warning("Embedding retrieval failed, using keyword fallback: %s", exc)
+        if result_meta is not None:
+            result_meta.update(
+                {
+                    "mode": "keyword_fallback",
+                    "embedding_error": str(exc)[:500],
+                }
+            )
 
     text_map = await load_entry_search_text_map([item.id for item in items])
     terms = set(query.lower())
@@ -749,10 +794,12 @@ async def _chat_messages(
         keyword in user_content
         for keyword in ("相似知识", "相关知识点", "关联知识", "相近知识", "还有相关")
     )
+    retrieval_meta: dict = {}
     items = await _retrieve_knowledge(
         session.user_id,
         user_content,
         limit=8 if wants_similar else 4,
+        result_meta=retrieval_meta,
     )
     text_map = await load_entry_search_text_map([item.id for item in items])
     citations = [
@@ -761,6 +808,7 @@ async def _chat_messages(
             "title": item.title or f"知识 {item.id}",
             "kind": "similar" if wants_similar and index >= 4 else "knowledge",
             "confidence": 0.8,
+            "retrieval_mode": retrieval_meta["mode"],
         }
         for index, item in enumerate(items)
     ]
