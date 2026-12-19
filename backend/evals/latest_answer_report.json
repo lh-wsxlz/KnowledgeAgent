@@ -1,0 +1,4673 @@
+{
+  "generated_at": "2026-12-17T13:40:28.772929+00:00",
+  "retrieval_mode": "embedding",
+  "answer_model": "kimi-k3.1-pro",
+  "answer_temperature": 1.0,
+  "embedding_model": "qwen3-embedding:latest",
+  "judge_model": "qwen2.5:7b",
+  "knowledge_count": 60,
+  "case_count": 75,
+  "answerable_case_count": 64,
+  "unanswerable_case_count": 11,
+  "embedding_document_latency_seconds": 17.496,
+  "metrics": {
+    "answer_accuracy": 1,
+    "unanswerable_accuracy": 1,
+    "overall_accuracy": 1,
+    "average_score": 92.37,
+    "prompt_tokens_avg": 348.41,
+    "prompt_tokens_p50": 349,
+    "prompt_tokens_p95": 367,
+    "completion_tokens_avg": 1801.55,
+    "truncated_count": 0,
+    "answer_latency_p50_seconds": 47.9132,
+    "answer_latency_p95_seconds": 112.5036,
+    "total_latency_p50_seconds": 65.0411,
+    "total_latency_p95_seconds": 123.4989
+  },
+  "isolation": {
+    "passed": true,
+    "violations": []
+  },
+  "results": [
+    {
+      "id": "direct-mvcc",
+      "query": "MySQL 的 MVCC 为什么能实现一致性读？",
+      "gold_keys": [
+        "mvcc"
+      ],
+      "answer_points": [
+        "版本链",
+        "Read View",
+        "普通 SELECT 不加读锁"
+      ],
+      "tags": [
+        "direct",
+        "mysql"
+      ],
+      "answer": "核心原因是：**InnoDB 既保留了数据的旧版本，又能通过 Read View 判断“当前事务应该看到哪个版本”。** 因此，普通 `SELECT` 不必读取最新数据，也不必等待写事务释放锁，就能得到一致的快照。[知识#739]\n\n具体来说：\n\n1. **旧版本仍然可追溯**  \n   `undo log` 会保存旧版本数据，既用于事务回滚，也用于支撑 MVCC。当前记录版本对某个事务不可见时，可以沿版本链继续寻找更早、且对该事务可见的版本。[知识#785]\n\n2. **Read View 决定可见性**  \n   快照读不是简单地“读最新已提交数据”，而是根据 Read View 判断某个版本在快照创建时是否可见。因此，其他事务即使已经修改并提交数据，也不一定会影响已有快照的读取结果。[知识#739]\n\n3. **读写通常互不阻塞**  \n   普通 `SELECT` 属于快照读，通常不加读锁；写事务生成新版本，读事务仍可以读取自己可见的旧版本，从而实现一致性读和较好的并发能力。[知识#739]\n\n4. **不同隔离级别的一致性范围不同**  \n   可重复读保证同一事务多次读取保持一致；读已提交虽然避免脏读，但同一事务的不同查询可能看到不同结果，即不可重复读。[知识#783]\n\n**模型补充（非知识库）**：可以用一个简化例子理解：\n\n```text\n初始：A = 100\n\n事务 T1（可重复读）：查询 A，得到 100，并建立一致性快照\n事务 T2：将 A 改为 200，然后提交\n事务 T1：再次查询 A，仍得到 100\n```\n\nT1 第二次查询时，最新记录虽然是 200，但该版本对 T1 的 Read View 不可见，于是 InnoDB 沿版本链找到旧版本 100。\n\n其简化可见性逻辑是：\n\n- 当前事务自己产生的修改，自己可见；\n- 快照建立前已经提交的版本，通常可见；\n- 快照建立时仍未提交的事务版本，不可见；\n- 快照建立后才开始的事务版本，不可见；\n- 当前版本不可见，就通过回滚指针继续寻找更老的版本。\n\n在 InnoDB 中，**读已提交通常每条一致性读语句使用新的快照，所以 T1 的下一次查询可能看到 200；可重复读通常复用事务内第一次一致性读建立的 Read View，所以仍看到 100**。因此，严格来说，一致性读对齐的是“Read View 的建立时刻”，不一定等同于执行 `BEGIN` 的时刻。\n\n还需要区分：**MVCC 主要解决快照读的一致性和读写并发问题，不等于所有读取都不加锁，也不等于单独解决所有幻读问题。** `SELECT ... FOR UPDATE`、更新和删除等属于当前读，需要读取最新记录并加锁；可重复读下，范围当前读还会通过间隙锁、next-key lock 来减少幻读。[知识#784]\n\n一句话总结：**undo log 提供“可以读的旧版本”，Read View 决定“应该读哪个版本”，两者结合便实现了不加读锁的一致性快照读。**",
+      "retrieved": [
+        {
+          "id": 739,
+          "title": "MySQL MVCC 如何实现一致性读"
+        },
+        {
+          "id": 785,
+          "title": "redo、undo 与 binlog"
+        },
+        {
+          "id": 783,
+          "title": "事务隔离级别"
+        },
+        {
+          "id": 784,
+          "title": "MySQL 间隙锁与幻读"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 0.7668,
+      "answer_latency_seconds": 65.8163,
+      "total_latency_seconds": 66.5832,
+      "prompt_tokens": 367,
+      "completion_tokens": 2432,
+      "total_tokens": 2799,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "版本链",
+        "Read View",
+        "普通 SELECT 不加读锁"
+      ],
+      "missing_points": [
+        "未明确指出 Read View 是基于事务开始时的状态"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本正确，但未明确指出 Read View 是基于事务开始时的状态。",
+      "judge_latency_seconds": 26.4602,
+      "judge_prompt_tokens": 983,
+      "judge_completion_tokens": 95
+    },
+    {
+      "id": "paraphrase-mvcc",
+      "query": "普通查询为什么不用加锁也能读取同一个事务里的快照？",
+      "gold_keys": [
+        "mvcc"
+      ],
+      "answer_points": [
+        "快照读",
+        "一致性读"
+      ],
+      "tags": [
+        "paraphrase",
+        "mysql"
+      ],
+      "answer": "核心原因是：**普通查询的一致性不依赖“锁住数据、禁止别人修改”，而依赖“保留历史版本，再判断哪个版本对当前事务可见”。** 在 InnoDB 中，普通 `SELECT` 通常是快照读，因此一般不需要加行级读锁。[知识#739]\n\n**模型补充（非知识库）**，具体依靠两个机制：\n\n1. **undo log 和版本链保留旧数据**  \n   其他事务修改一行时，不会简单地把所有历史版本都覆盖掉，而是产生新版本，旧版本可以通过 undo log 和回滚指针追溯。这样，写事务修改新版本的同​​时，读事务仍可能找到旧版本，读写不必通过行锁互相阻塞。\n\n2. **Read View 判断版本可见性**  \n   Read View 记录了快照建立时的事务活跃情况。查询发现某行的最新版本不可见，例如该行在快照建立后才被其他事务修改并提交，就沿版本链继续找，直到找到对当前事务可见的版本。  \n   所以“快照”不是把整张表复制一份，而是 **Read View + 版本链共同形成的逻辑视图**。\n\n例如，在可重复读隔离级别下：\n\n```text\n事务 A：第一次查询余额，看到 100，并建立 Read View\n事务 B：把余额改成 200，然后提交\n事务 A：再次普通查询\n```\n\n事务 A 看到最新版本不由自己的快照所允许，就沿版本链找到旧的 `100`，因此仍能读到一致快照，无须锁住这一行。\n\n还要注意两个边界：\n\n- **并非总是在事务刚开始时建立快照**：可重复读下通常在第一次一致性读时建立 Read View，并在后续快照读中复用；读已提交下通常每条语句使用新的快照，所以可能读到其他事务后来提交的修改。[知识#783]\n- **普通快照读不等于所有读取都不加锁**：`SELECT ... FOR UPDATE`、`SELECT ... FOR SHARE`、`UPDATE`、`DELETE` 等需要读取并处理当前最新数据，属于锁定读或当前读。可重复读下，当前读防范插入等问题还可能使用记录锁、间隙锁或 next-key lock。[知识#784]\n\n一句话总结：**加锁是“阻止数据变化”；MVCC 快照读是“允许数据变化，但我读取自己可见的历史版本”，所以普通查询通常不需要加读锁。**",
+      "retrieved": [
+        {
+          "id": 739,
+          "title": "MySQL MVCC 如何实现一致性读"
+        },
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 783,
+          "title": "事务隔离级别"
+        },
+        {
+          "id": 784,
+          "title": "MySQL 间隙锁与幻读"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 1.067,
+      "answer_latency_seconds": 65.8993,
+      "total_latency_seconds": 66.9664,
+      "prompt_tokens": 367,
+      "completion_tokens": 2422,
+      "total_tokens": 2789,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "快照读",
+        "一致性读",
+        "MVCC 通过版本链和 Read View 实现",
+        "undo log 和版本链保留旧数据",
+        "Read View 判断版本可见性"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，解释清晰，仅有一句补充说明未提及，但不影响核心结论。",
+      "judge_latency_seconds": 23.3316,
+      "judge_prompt_tokens": 776,
+      "judge_completion_tokens": 112
+    },
+    {
+      "id": "direct-left-prefix",
+      "query": "联合索引为什么需要注意最左前缀？",
+      "gold_keys": [
+        "left_prefix"
+      ],
+      "answer_points": [
+        "索引列顺序",
+        "最左列",
+        "范围查询"
+      ],
+      "tags": [
+        "direct",
+        "mysql"
+      ],
+      "answer": "**核心原因是：联合索引不是把每一列分别排序，而是按照索引定义顺序整体存储。** 因此，查询通常要先覆盖最左列，后续列才能继续用于高效定位；范围查询也会限制后续索引列的使用。[知识#740]\n\n### 模型补充（非知识库）：为什么存储顺序会导致最左前缀？\n\n以联合索引 `(a, b, c)` 为例，其 B+ 树中的索引记录大致按以下规则排序：\n\n1. 先按 `a` 排序；\n2. `a` 相同时，再按 `b` 排序；\n3. `a、b` 都相同时，再按 `c` 排序。\n\n例如：\n\n```text\n(a, b, c)\n(1, 1, 5)\n(1, 2, 1)\n(1, 2, 8)\n(2, 1, 3)\n(2, 3, 2)\n```\n\n只有先确定 `a=1`，才能进入一段连续区域，并利用其中 `b` 有序的特点继续定位；确定 `a=1、b=2` 后，才能继续利用 `c` 的有序性。\n\n如果条件只有 `b=2`，虽然某些局部范围内 `b` 有序，但**放眼整个索引，`b` 并不是全局有序的**，数据库无法像使用单列索引那样直接定位一段连续区间。\n\n### 常见 SQL 的利用情况\n\n以下仍属模型补充，具体效果与数据库版本、数据分布及其他索引有关：\n\n| 查询条件 | 通常的索引利用情况 |\n|---|---|\n| `a = 1` | 可使用最左列 `a` |\n| `a = 1 AND b = 2` | 可继续使用 `b` |\n| `a = 1 AND b = 2 AND c > 3` | 可继续使用 `c` 做范围定位 |\n| `b = 2 AND a = 1` | 等值条件书写顺序通常不影响，优化器可重排 |\n| `b = 2` 或 `b = 2 AND c = 3` | 通常无法有效利用该索引做前缀定位 |\n| `a = 1 AND c = 3` | 通常先用 `a` 定位，`c` 多用于后续过滤 |\n| `a = 1 AND b > 2 AND c = 3` | `b` 的范围条件之后，`c` 通常不能继续缩小扫描范围 |\n\n范围条件之所以会影响后续列，是因为 `b>2` 不再对应唯一、固定的 `b` 值；跨不同的 `b`，`c` 并不保证全局有序。不过，“不能继续定位”不等于后续列完全无意义，它仍可能参与过滤，具体要看执行计划。\n\n### 两个容易误解的地方\n\n- **最左前缀不要求 `WHERE` 子句按索引顺序书写**，关键是条件能否组成可用的索引前缀。\n- **不满足最左前缀，也不能绝对等同于一定全表扫描**：优化器可能选择其他索引，也可能进行全索引扫描，不能仅凭 SQL 条件下结论。\n\n实际应通过 `EXPLAIN` 验证，重点观察 `type`、`key`、`rows`、`filtered` 和 `Extra`，判断访问方式、扫描行数以及是否出现临时表或 `filesort`。[知识#786]\n\n**设计上的简要总结（模型补充，非知识库）**：让高频查询尽量形成稳定的索引前缀；常见做法是等值条件列在前、范围条件列靠后，但不能只背这一条规则，还要结合排序需求、覆盖情况、字段选择性和真实执行计划综合设计。",
+      "retrieved": [
+        {
+          "id": 740,
+          "title": "联合索引的最左前缀原则"
+        },
+        {
+          "id": 781,
+          "title": "MySQL 覆盖索引与回表"
+        },
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 786,
+          "title": "MySQL EXPLAIN 执行计划"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 0.8737,
+      "answer_latency_seconds": 54.7535,
+      "total_latency_seconds": 55.6272,
+      "prompt_tokens": 353,
+      "completion_tokens": 2208,
+      "total_tokens": 2561,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 92,
+      "covered_points": [
+        "索引列顺序",
+        "最左列",
+        "范围查询"
+      ],
+      "missing_points": [
+        "未明确指出查询条件应优先覆盖最左列"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本覆盖了参考要点，但未明确指出查询条件应优先覆盖最左列。",
+      "judge_latency_seconds": 3.5077,
+      "judge_prompt_tokens": 1063,
+      "judge_completion_tokens": 97
+    },
+    {
+      "id": "paraphrase-left-prefix",
+      "query": "组合索引查询时只提供最左字段有什么影响？",
+      "gold_keys": [
+        "left_prefix"
+      ],
+      "answer_points": [
+        "可以使用联合索引"
+      ],
+      "tags": [
+        "paraphrase",
+        "mysql"
+      ],
+      "answer": "**结论：只提供最左字段，通常仍能有效使用组合索引；影响不是“索引失效”，而是只能利用索引的第一段，过滤范围可能不够精细。**\n\n以联合索引 `(a, b, c)` 为例：\n\n- `WHERE a = ?` 满足最左前缀原则，可以使用该索引按 `a` 定位。\n- 因为没有提供 `b、c` 的条件，它们不能继续参与等值过滤，扫描范围是满足 `a` 条件的全部索引项。\n- 如果 `a` 上是范围条件，范围查询也会限制后续索引列的使用。[知识#740]\n\n性能还需要考虑是否回表：如果查询所需列都包含在该二级索引中，可以形成覆盖索引，直接返回结果；否则，扫描出的记录仍可能需要回表，产生额外随机 I/O。[知识#781]\n\n可以通过 `EXPLAIN` 验证，重点看是否选择了预期索引，以及 `type、key、rows、filtered、Extra`，判断扫描行数、覆盖索引和回表之外是否还有临时表、`filesort` 等操作。[知识#786]\n\n**模型补充（非知识库）**：实际是否“快”，很大程度取决于最左列的选择性。例如，`a` 是用户 ID，只按 `a` 查询通常已经能过滤到很少的数据；但如果 `a` 是只有少数取值的状态字段，即使走了索引，也可能扫描大量记录并回表，未必比更合适的索引快。执行计划中还可以结合 `key_len` 辅助判断实际使用了多少索引前缀。",
+      "retrieved": [
+        {
+          "id": 740,
+          "title": "联合索引的最左前缀原则"
+        },
+        {
+          "id": 781,
+          "title": "MySQL 覆盖索引与回表"
+        },
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 786,
+          "title": "MySQL EXPLAIN 执行计划"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 1.1484,
+      "answer_latency_seconds": 55.0159,
+      "total_latency_seconds": 56.1643,
+      "prompt_tokens": 356,
+      "completion_tokens": 2165,
+      "total_tokens": 2521,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "只提供最左字段的影响",
+        "联合索引的使用"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答基本正确，涵盖了主要影响和联合索引的使用情况，但可以更详细说明范围查询的影响。",
+      "judge_latency_seconds": 5.1972,
+      "judge_prompt_tokens": 576,
+      "judge_completion_tokens": 79
+    },
+    {
+      "id": "direct-chunking",
+      "query": "长文档怎么切块才能不拆开问题和答案？",
+      "gold_keys": [
+        "rag_chunking"
+      ],
+      "answer_points": [
+        "识别问答对",
+        "问题和答案绑定"
+      ],
+      "tags": [
+        "direct",
+        "rag"
+      ],
+      "answer": "核心思路是：**先把“问题 + 答案”绑定成一个原子语义单元，再组块；不要按固定长度硬切后指望重叠来补救。**\n\n按知识库的做法，流程是：\n\n1. **先提取、规范化，再切块**。PDF 可用 pypdf 提取文字，DOCX 可用 python-docx 读取段落和表格；提取后统一换行和编码，再进入切块流程，避免把版式噪声当成结构。[知识#748]\n2. **做结构感知切块**：识别标题、段落、问答对、列表和代码块；标题与首段绑定，**问题与答案绑定**。答案若跨多个段落、含列表或代码，也应跟随该问题作为一个单元。[知识#741]\n3. **超长才兜底拆分**：只有单个语义单元本身超长时，才按完整句子拆分；正常长度的问答对不在内部下刀。[知识#741]\n4. **谨慎使用重叠**：重叠只能降低边界截断风险，还会增加索引体积和重复召回。应尽量依靠段落和标题边界，只在超长单元中少量重叠，而不是用重叠去“拼回”被切开的问答。[知识#770]\n\n**模型补充（非知识库）**：工程上可改成“解析单元 → 组装块”的两段式，而不是滑窗切分：\n\n```text\nunits = parse(doc)   # 标题+首段 / 问答对 / 列表 / 代码块 ...\nfor u in units:\n    if too_long(u):                 # 仅单个单元超长\n        flush(); emit(split_by_full_sentence(u))\n    elif fits(current_chunk + u):\n        current_chunk.append(u)     # 尽量把相邻完整单元合到目标块大小\n    else:\n        flush(); current_chunk = [u]  # 新块永远从完整单元开始\n```\n\n问答对识别可按文档类型定规则：FAQ/客服文档常用 `Q:`/`A:`、`问：`/`答：`、编号问题等起始标记，单元范围取“问题起点 → 下一问题或下一标题之前”；无显式标记时用启发式规则，并抽样校验。验收时至少检查两点：切块前后问答对数量一致；不存在“以答案开头却没有问题”或“以问题结尾却没有答案”的块。需要的话，还可以把标题路径和问题文本存入块元数据，便于检索与展示。\n\n一句话总结：**不拆问答靠“绑定成单元 + 按单元组块”，重叠只是超长单元的兜底。**",
+      "retrieved": [
+        {
+          "id": 741,
+          "title": "结构感知 RAG 切块"
+        },
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 748,
+          "title": "PDF 与 DOCX 文本提取"
+        },
+        {
+          "id": 770,
+          "title": "切块重叠窗口"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 1.2988,
+      "answer_latency_seconds": 43.0241,
+      "total_latency_seconds": 44.3229,
+      "prompt_tokens": 346,
+      "completion_tokens": 1998,
+      "total_tokens": 2344,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "绑定问题和答案",
+        "结构感知切块",
+        "超长才拆分",
+        "重叠使用原则"
+      ],
+      "missing_points": [
+        "未具体说明FAQ/客服文档的识别规则"
+      ],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了主要要点，但缺少FAQ/客服文档的具体识别规则说明。",
+      "judge_latency_seconds": 10.7869,
+      "judge_prompt_tokens": 820,
+      "judge_completion_tokens": 105
+    },
+    {
+      "id": "direct-agent-loop",
+      "query": "LangGraph Agent 如何避免无限循环？",
+      "gold_keys": [
+        "langgraph_agent"
+      ],
+      "answer_points": [
+        "最大步骤数",
+        "终态",
+        "观察结果"
+      ],
+      "tags": [
+        "direct",
+        "agent"
+      ],
+      "answer": "核心思路是：**把 Agent 的“规划—执行—再规划”循环做成有界状态机，而不是只依赖模型自己决定停止。**\n\n根据知识库，LangGraph 通过 `plan` 和 `act` 状态节点执行工具调用，并同时设置三项机制：[知识#742]\n\n1. **最大步骤数**：作为硬上限，防止规划节点持续要求调用工具时无限运行。\n2. **明确终态**：任务完成或应当停止时，有明确的退出节点，而不是永远回到 `plan`。\n3. **观察结果回传规划节点**：`act` 执行工具后，把观察结果交回 `plan`，让下一轮决策基于最新状态，判断继续还是进入终态。\n\n因此，正常路径是：\n\n```text\nplan → act → 观察结果回传 plan → 继续循环或进入终态\n                         └→ 达到最大步骤数时强制兜底停止\n```\n\n**模型补充（非知识库）**：工程实现上，建议把“正常完成”和“达到上限”区分开。仅靠最大步骤数，可能只是把无限循环变成“跑满上限后截断”，并不代表任务成功。还可以增加：\n\n- 在条件边中统一判断：已完成则进入 `END`；达到步数上限则进入专门的停止节点；否则回到 `plan`。\n- 使用状态中的步数计数，并配置 LangGraph 的递归/步数限制作为额外兜底。\n- 检测“无进展循环”：例如相同工具、相同参数连续重复，工具观察没有变化，或规划输出持续无法解析；此时提前停止或转人工。\n- 记录终止原因，如 `finished`、`max_steps_reached`、`no_progress`、`error`，并保留执行轨迹，避免将达到上限误报为成功。\n\n另外，长文本与规划上下文隔离主要防止文档内容被当成 Agent 指令，并减少上下文膨胀；它有助于降低规划跑偏，但不是循环上限本身。[知识#754] 工具权限分级和高风险操作的 `pending_confirmation` 人工确认，控制的则是副作用与操作风险，也不能替代最大步骤数和明确终态。[知识#755][知识#743]",
+      "retrieved": [
+        {
+          "id": 742,
+          "title": "LangGraph 有界 Agent 循环"
+        },
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 755,
+          "title": "Agent 工具权限分级"
+        },
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 0.995,
+      "answer_latency_seconds": 51.5246,
+      "total_latency_seconds": 52.5196,
+      "prompt_tokens": 335,
+      "completion_tokens": 2110,
+      "total_tokens": 2445,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 92,
+      "covered_points": [
+        "最大步骤数",
+        "明确终态",
+        "观察结果回传规划节点"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，解释清晰，无关键错误。",
+      "judge_latency_seconds": 4.1557,
+      "judge_prompt_tokens": 707,
+      "judge_completion_tokens": 72
+    },
+    {
+      "id": "direct-hitl",
+      "query": "删除知识之前如何让用户确认？",
+      "gold_keys": [
+        "hitl"
+      ],
+      "answer_points": [
+        "pending_confirmation",
+        "用户确认后执行"
+      ],
+      "tags": [
+        "direct",
+        "agent",
+        "safety"
+      ],
+      "answer": "删除知识应采用“**先创建待确认动作，用户确认后再执行**”的流程：\n\n1. **不直接删除**：Agent 收到删除请求后，先创建一个 `pending_confirmation` 动作，此时不产生任何删除副作用。\n2. **请求用户确认**：向用户展示该高风险操作，并提供“确认”和“拒绝”选择。\n3. **按确认结果处理**：\n   - 用户确认后，系统才执行删除。\n   - 用户拒绝后，动作终止，不修改任何数据。[知识#743]\n4. **校验用户归属**：创建、查询及执行相关动作时都应包含当前用户 ID，确保用户只能确认和执行自己账号下的操作，避免越权删除他人的知识。[知识#750]\n\n**模型补充（非知识库）**：确认界面可以提示：“即将删除知识《XXX》，确认后才会执行删除。”并提供“确认删除 / 取消”按钮；执行删除前，后端还应再次校验动作状态和知识归属，防止重复或越权执行。",
+      "retrieved": [
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 750,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 756,
+          "title": "知识草稿批量审核"
+        },
+        {
+          "id": 753,
+          "title": "错题本记录与评分"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 0.9338,
+      "answer_latency_seconds": 29.5215,
+      "total_latency_seconds": 30.4553,
+      "prompt_tokens": 317,
+      "completion_tokens": 1168,
+      "total_tokens": 1485,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "pending_confirmation",
+        "用户确认后执行"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，没有关键事实错误，但模型补充部分未被评分标准要求覆盖。",
+      "judge_latency_seconds": 21.6773,
+      "judge_prompt_tokens": 436,
+      "judge_completion_tokens": 82
+    },
+    {
+      "id": "paraphrase-hitl",
+      "query": "模型能不能直接修改正式知识而不经过人工？",
+      "gold_keys": [
+        "hitl"
+      ],
+      "answer_points": [
+        "不能直接执行",
+        "需要人工确认"
+      ],
+      "tags": [
+        "paraphrase",
+        "agent",
+        "safety"
+      ],
+      "answer": "不能。修改正式知识属于高风险操作，模型只能先创建 `pending_confirmation` 动作，系统不会立即执行副作用；只有用户确认后才会真正修改，用户拒绝则数据不变[知识#743]。\n\n另外，AI 审核产生的新内容也不会直接入库，而是先生成待审核草稿，需用户批准后才进入正式知识库[知识#756]。所以模型的角色是发起和准备修改，正式知识的变更都必须经过人工确认。",
+      "retrieved": [
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 756,
+          "title": "知识草稿批量审核"
+        },
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 750,
+          "title": "知识库用户隔离"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 1.2124,
+      "answer_latency_seconds": 6.1112,
+      "total_latency_seconds": 7.3236,
+      "prompt_tokens": 329,
+      "completion_tokens": 305,
+      "total_tokens": 634,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "不能直接执行",
+        "需要人工确认"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，没有关键错误，但可以更简洁。",
+      "judge_latency_seconds": 16.2257,
+      "judge_prompt_tokens": 314,
+      "judge_completion_tokens": 75
+    },
+    {
+      "id": "direct-redis-sse",
+      "query": "多个 API 实例怎样同步同一个任务的 SSE 进度？",
+      "gold_keys": [
+        "redis_sse"
+      ],
+      "answer_points": [
+        "Redis Pub/Sub",
+        "跨实例广播"
+      ],
+      "tags": [
+        "direct",
+        "infrastructure"
+      ],
+      "answer": "核心是把 **任务执行、状态存储、事件广播、SSE 连接** 解耦：浏览器可以连接任意 API 实例，不要求该实例就是执行任务的实例。\n\n### 推荐架构\n\n```text\n浏览器 ──SSE──> 任意 API 实例\n                    ▲\nWorker ──写状态──> 数据库\n   │\n   └──发布事件──> Redis Pub/Sub ──> API 实例 A / B / C\n                                      └──推送给本实例的 SSE 连接\n```\n\n1. **提交任务**：生成 `task_id`，把任务放入 Redis 队列，由其中一个消费者执行，避免多个实例重复处理。\n2. **持久化进度**：执行过程中，将任务状态、阶段、进度和事件写入数据库。[知识#752]\n3. **广播事件**：每次进度变化，同时向 Redis Pub/Sub 发布事件。所有 API 实例都订阅任务事件频道，因此任务事件不局限于执行实例。[知识#744]\n4. **推送给本地连接**：每个 API 实例维护 `task_id -> 本实例 SSE 连接列表`。收到广播后，只向本实例上订阅该任务的浏览器推送；其他实例做同样处理。这样浏览器无论连接哪个实例，都能收到同一任务的进度。[知识#744]\n5. **完成或失败**：先持久化最终状态，再广播 `done` 或 `error` 事件，避免客户端收到完成通知后却查到旧的运行状态。\n\nSSE 本身适合这种服务器单向进度推送，并支持自动重连，无需为此引入 WebSocket。[知识#787][知识#788]\n\n### 事件格式示例\n\n```text\nid: 1024\nevent: progress\ndata: {\"taskId\":\"t-123\",\"stage\":\"embedding\",\"progress\":65,\"status\":\"running\"}\n```\n\n其中 SSE 的 `id` 应对应可持久化的事件 ID，供重连恢复使用。\n\n### 刷新和断线恢复\n\n- 浏览器保存 `task_id` 和最后收到的事件 ID；SSE 重连时通常可通过 `Last-Event-ID` 携带后者。\n- 新连接先根据 `task_id` 查询数据库，恢复当前状态、阶段和进度。\n- 再补发最后事件 ID 之后的缺失事件，或至少发送一份最新状态快照，然后继续接收实时广播。[知识#752]\n\n**模型补充（非知识库）**，落地时还需注意：\n\n- Redis Pub/Sub 不保存离线期间的消息，因此不能只依赖它恢复进度；数据库中的状态和事件应作为恢复依据。\n- 实时订阅与历史补发切换时可能产生重复或竞态，可按 `(task_id, event_id)` 排序、去重。\n- 若需要更可靠、持续的流式补发，可考虑 Redis Streams，但数据库仍适合保存可查询的任务快照。\n- 无需配置 sticky session；重连落到其他 API 实例也能继续。生产环境还应增加任务访问鉴权、SSE 心跳和代理空闲超时配置。",
+      "retrieved": [
+        {
+          "id": 744,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 787,
+          "title": "Server-Sent Events 流式推送"
+        },
+        {
+          "id": 752,
+          "title": "入库任务状态与页面恢复"
+        },
+        {
+          "id": 788,
+          "title": "WebSocket 双向通信"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 12.6378,
+      "answer_latency_seconds": 65.1736,
+      "total_latency_seconds": 77.8114,
+      "prompt_tokens": 349,
+      "completion_tokens": 2202,
+      "total_tokens": 2551,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "Redis Pub/Sub",
+        "跨实例广播"
+      ],
+      "missing_points": [
+        "未明确说明如何处理任务执行冲突"
+      ],
+      "critical_errors": [],
+      "reason": "回答正确覆盖了主要知识点，但未明确说明如何处理任务执行冲突，可能会导致多个实例同时执行同一任务。",
+      "judge_latency_seconds": 22.8031,
+      "judge_prompt_tokens": 904,
+      "judge_completion_tokens": 94
+    },
+    {
+      "id": "direct-vector-db",
+      "query": "知识很多以后为什么要使用 Qdrant 或 pgvector？",
+      "gold_keys": [
+        "vector_db"
+      ],
+      "answer_points": [
+        "应用层余弦相似度变慢",
+        "向量索引"
+      ],
+      "tags": [
+        "direct",
+        "rag"
+      ],
+      "answer": "核心原因不是“余弦相似度失效了”，而是**知识规模变大后，不能再靠每次查询都逐条计算**。\n\n1. **避免全量扫描，降低查询延迟**  \n   知识较少时，应用层把所有向量逐条与问题向量计算余弦相似度，简单也可行；知识很多后，每次查询都扫描全库，计算量和耗时都会随知识数量增长，容易变慢。[知识#745]\n\n2. **用向量索引快速找到 Top-K 候选**  \n   Qdrant、pgvector 等可以建立向量索引，不必逐条检查所有向量，而是近似搜索最近邻，再返回最相关的 Top-K 条。常见索引通过图结构或聚类划分向量空间，用一定的召回率损失换取查询速度，因此需要关注召回效果，而不是只追求快。[知识#769]\n\n3. **把数据隔离和审核条件落实到检索中**  \n   大规模检索不仅要快，还必须查得对。检索时应结合 `user_id`、审核状态等元数据过滤，并限制为当前用户、`approved` 且未删除的知识，避免返回其他账号或未审核的数据。[知识#745][知识#750]\n\n4. **它解决的是检索效率，不代表语义检索已经完整**  \n   Embedding 擅长语义相似，但专有名词、精确字段等场景仍可与关键词检索混合；Embedding 不可用时，还应能降级到标题、正文、标签和关联问题的关键词匹配。[知识#751]\n\n所以，**小规模时不一定要上向量数据库；当逐条扫描的延迟和资源消耗已经难以接受时，再引入 Qdrant、pgvector 或 Milvus**。它们的主要价值是：让每次查询尽量只看“可能相关的候选”，而不是看完整个知识库。",
+      "retrieved": [
+        {
+          "id": 745,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 769,
+          "title": "向量索引与 Top-K 检索"
+        },
+        {
+          "id": 751,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 750,
+          "title": "知识库用户隔离"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 20.7785,
+      "answer_latency_seconds": 35.3411,
+      "total_latency_seconds": 56.1196,
+      "prompt_tokens": 345,
+      "completion_tokens": 1260,
+      "total_tokens": 1605,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "避免全量扫描，降低查询延迟",
+        "用向量索引快速找到 Top-K 候选",
+        "把数据隔离和审核条件落实到检索中",
+        "它解决的是检索效率，不代表语义检索已经完整"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，仅少提及 Qdrant 和 pgvector 的具体性，但不影响整体正确性。",
+      "judge_latency_seconds": 18.3723,
+      "judge_prompt_tokens": 652,
+      "judge_completion_tokens": 124
+    },
+    {
+      "id": "direct-auth",
+      "query": "JWT 放在 Cookie 里如何降低 CSRF 风险？",
+      "gold_keys": [
+        "auth_cookie"
+      ],
+      "answer_points": [
+        "HttpOnly",
+        "SameSite",
+        "HTTPS"
+      ],
+      "tags": [
+        "direct",
+        "security"
+      ],
+      "answer": "JWT 放在 **HttpOnly Cookie** 中，主要降低的是脚本窃取令牌的风险；**HttpOnly 本身不防 CSRF**。`SameSite=Lax` 可以降低跨站请求携带 Cookie 的风险，公网部署还应使用 HTTPS 并设置 `Secure`。[知识#746] CSRF 与 XSS 是不同风险，需要分别防护。[知识#790]\n\n**模型补充（非知识库）**，建议按下面组合落地：\n\n### 1. 正确设置 Cookie\n\n```http\nSet-Cookie: __Host-access_token=<JWT>; HttpOnly; Secure; SameSite=Lax; Path=/\n```\n\n- 业务允许时可使用更严格的 `SameSite=Strict`。\n- 不设置 `Domain`，避免 Cookie 被扩大到子域；`__Host-` 前缀还要求 `Secure`、`Path=/` 且无 `Domain`。\n- 如果确实需要**跨站**携带 Cookie，只能使用 `SameSite=None; Secure`，此时不能再依赖 SameSite 防 CSRF。\n- 即使使用 `Lax`，顶级导航的部分 GET 请求仍可能携带 Cookie，因此**不能用 GET 执行修改、删除、转账、退出登录等状态变更操作**。\n\n### 2. 给状态变更请求增加 CSRF 校验\n\n常用方案二选一，敏感操作可以叠加：\n\n- **同步器 Token**：服务端生成随机 CSRF Token，与用户会话绑定；前端通过请求头提交，服务端校验。\n- **双重提交 Cookie**：设置一个独立、非 HttpOnly 的 CSRF Cookie，前端读取后放到自定义请求头：\n\n  ```http\n  X-CSRF-Token: <csrf-token>\n  ```\n\n  服务端比较 Cookie 与请求头中的值。需要更强保证时，可对 Token 签名并绑定用户会话，降低攻击者预置 Cookie 的影响。\n\nCSRF Token 不要直接放进那个 HttpOnly 的 JWT Cookie，否则 JavaScript 无法读取并提交。自定义请求头也无法由普通跨站 HTML 表单直接添加。\n\n### 3. 同时校验请求来源\n\n对 POST、PUT、PATCH、DELETE 等请求校验 `Origin`，必要时参考 `Referer`：\n\n- 只接受明确的前端来源白名单。\n- 来源不可信时拒绝；来源缺失时按严格策略处理，并保留 CSRF Token 等防护手段。\n- 不要把 CORS 当作唯一 CSRF 防护：CORS 主要限制脚本读取跨域响应，并不能阻止所有跨站请求被发出。需要跨域凭据时，应配置精确来源白名单，不能使用通配符随意放行。\n\n### 4. 保护刷新令牌流程\n\n访问令牌应短有效期；刷新令牌放在 HttpOnly Cookie 中，并支持服务端撤销和轮换。[知识#766] 刷新接口本身也应纳入来源或 CSRF 校验，不能因为它“只返回新令牌”就忽略防护。登录、注册和刷新令牌接口还应进行限流。[知识#792]\n\n**最小推荐组合**：\n\n> `HttpOnly + Secure + SameSite=Lax/Strict`  \n> ＋ 禁止 GET 修改状态  \n> ＋ 写操作使用 CSRF Token  \n> ＋ 校验 `Origin`  \n> ＋ 刷新令牌轮换、撤销和接口限流\n\n若必须使用 `SameSite=None`，则 **CSRF Token 和来源校验尤其不能省略**。另外，SameSite 按“站点”而非严格“源”判断，存在不可信子域等场景时，也不能只依赖 SameSite。",
+      "retrieved": [
+        {
+          "id": 746,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 766,
+          "title": "访问令牌与刷新令牌"
+        },
+        {
+          "id": 790,
+          "title": "CSRF 与 XSS 的区别"
+        },
+        {
+          "id": 792,
+          "title": "认证接口限流"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 18.2145,
+      "answer_latency_seconds": 95.4244,
+      "total_latency_seconds": 113.639,
+      "prompt_tokens": 365,
+      "completion_tokens": 3515,
+      "total_tokens": 3880,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 92,
+      "covered_points": [
+        "HttpOnly",
+        "SameSite",
+        "HTTPS",
+        "CSRF防护措施"
+      ],
+      "missing_points": [
+        "未提及使用 `__Host-` 前缀以增强安全性"
+      ],
+      "critical_errors": [],
+      "reason": "回答覆盖了主要知识点，但未提及使用 `__Host-` 前缀以增强安全性。",
+      "judge_latency_seconds": 12.8768,
+      "judge_prompt_tokens": 1010,
+      "judge_completion_tokens": 107
+    },
+    {
+      "id": "direct-async-db",
+      "query": "为什么项目使用 aiomysql 和异步 SQLAlchemy？",
+      "gold_keys": [
+        "async_db"
+      ],
+      "answer_points": [
+        "数据库 I/O",
+        "释放事件循环"
+      ],
+      "tags": [
+        "direct",
+        "backend"
+      ],
+      "answer": "项目使用 **aiomysql + 异步 SQLAlchemy**，核心目的是：**避免数据库 I/O 阻塞 FastAPI 的事件循环**。请求等待 MySQL 返回结果时，当前协程可以挂起，让事件循环处理其他请求，而不是被同步数据库调用占住。[知识#747]\n\n**模型补充（非知识库）**：两者分工不同：\n\n- **aiomysql**：提供 MySQL 的异步驱动，使连接、查询等网络 I/O 能通过 `async/await` 执行。\n- **异步 SQLAlchemy**：让 ORM 查询、事务和 Session 管理接入同一套异步流程，同时保留 SQLAlchemy 的模型与事务能力。\n\n这套方案主要改善的是 **I/O 密集场景下的并发能力和吞吐量**，并不会让单条 SQL 本身执行得更快。\n\n使用时还要注意两个边界：\n\n1. **Session 应按请求创建和关闭**，请求结束后及时释放，避免长事务、连接泄漏以及跨请求状态污染。[知识#759]\n2. **异步不能替代查询优化和任务拆分**。N+1 查询仍需通过 `selectinload`、Join 或批量查询解决；[知识#765] 长文本入库等耗时任务则适合交给消息队列和独立工作进程，而不是仅依靠异步数据库访问。[知识#796]\n\n简而言之：选择它们是为了让数据库访问与 FastAPI 的异步模型匹配，在保证并发非阻塞的同时，维持清晰的事务和连接生命周期。",
+      "retrieved": [
+        {
+          "id": 747,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 759,
+          "title": "SQLAlchemy Session 生命周期"
+        },
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 796,
+          "title": "消息队列与后台任务"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 16.4274,
+      "answer_latency_seconds": 33.9435,
+      "total_latency_seconds": 50.3709,
+      "prompt_tokens": 361,
+      "completion_tokens": 1311,
+      "total_tokens": 1672,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "数据库 I/O",
+        "释放事件循环"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了主要要点，解释清晰，仅少量补充信息未提及",
+      "judge_latency_seconds": 14.3649,
+      "judge_prompt_tokens": 539,
+      "judge_completion_tokens": 66
+    },
+    {
+      "id": "direct-file-parse",
+      "query": "PDF 和 DOCX 分别用什么库提取文本？",
+      "gold_keys": [
+        "file_parse"
+      ],
+      "answer_points": [
+        "pypdf",
+        "python-docx"
+      ],
+      "tags": [
+        "direct",
+        "ingestion"
+      ],
+      "answer": "- **PDF**：使用 `pypdf` 提取文字。\n- **DOCX**：使用 `python-docx` 读取段落和表格。\n\n提取后需要统一换行和编码，再进入后续切块流程。[知识#748]",
+      "retrieved": [
+        {
+          "id": 748,
+          "title": "PDF 与 DOCX 文本提取"
+        },
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 741,
+          "title": "结构感知 RAG 切块"
+        },
+        {
+          "id": 756,
+          "title": "知识草稿批量审核"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 13.9224,
+      "answer_latency_seconds": 5.2169,
+      "total_latency_seconds": 19.1393,
+      "prompt_tokens": 345,
+      "completion_tokens": 218,
+      "total_tokens": 563,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 90,
+      "covered_points": [
+        "pypdf",
+        "python-docx"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答正确覆盖了参考要点，仅少量细节未提及。",
+      "judge_latency_seconds": 15.6885,
+      "judge_prompt_tokens": 270,
+      "judge_completion_tokens": 63
+    },
+    {
+      "id": "paraphrase-context",
+      "query": "聊天越来越长时怎样才能节省上下文 Token？",
+      "gold_keys": [
+        "context_compression"
+      ],
+      "answer_points": [
+        "历史摘要",
+        "最近消息窗口"
+      ],
+      "tags": [
+        "paraphrase",
+        "agent"
+      ],
+      "answer": "核心思路是：**不要每轮都携带完整聊天记录，而是重新组装一份“高相关、小体积”的上下文。**\n\n1. **旧对话压缩成摘要，最近对话保留原文**  \n   只保留最近若干条消息，把更早内容压缩为摘要；摘要重点保留**事实、用户偏好和未解决问题**，避免把客套话、重复讨论和已失效过程一直带下去。[知识#749]\n\n2. **给上下文分配 Token 预算，而不是能塞多少塞多少**  \n   在系统指令、历史摘要、最近消息、检索知识和用户问题之间分配预算；优先保留高相关证据，限制单条知识长度，并给最终回答预留输出 Token。[知识#778]\n\n3. **检索少而准，关键指令放在稳定位置**  \n   超长上下文中，中间信息更容易被忽略。因此不要无差别塞入全部历史或检索结果，只召回少量高相关内容；关键约束不要埋在长文中间。[知识#775]\n\n4. **长文档外置，上下文里只传引用**  \n   对长文本录入或 Agent 场景，可把原始文档保存为独立数据源，规划模型只接收操作指令和 `source_message_id`，需要时再读取相关内容。这既减少上下文膨胀，也避免文档内容被误当成 Agent 指令。[知识#754]\n\n一个可套用的每轮结构是：\n\n> 稳定系统指令／关键约束 → 历史摘要 → 最近消息 → 少量高相关检索知识 → 当前问题  \n> 同时为输出预留空间。\n\n**模型补充（非知识库）**：普通聊天中，最简单的做法是阶段性地整理一份“交接摘要”，然后开新会话，只带摘要和当前任务。摘要本身也要设长度上限并定期再压缩；工具输出、检索结果应去重并只保留必要字段。输出同样消耗预算，可要求模型只给结论或修改差异，避免复述大段输入，但不要为了省 Token 丢掉未解决问题和关键约束。",
+      "retrieved": [
+        {
+          "id": 778,
+          "title": "上下文 Token 预算"
+        },
+        {
+          "id": 749,
+          "title": "长对话上下文压缩"
+        },
+        {
+          "id": 775,
+          "title": "长上下文中间信息衰减"
+        },
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 12.0308,
+      "answer_latency_seconds": 44.3113,
+      "total_latency_seconds": 56.3421,
+      "prompt_tokens": 335,
+      "completion_tokens": 1860,
+      "total_tokens": 2195,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "历史摘要",
+        "最近消息窗口",
+        "Token预算分配",
+        "检索知识的精简",
+        "长文档的引用"
+      ],
+      "missing_points": [
+        "未详细说明如何生成历史摘要"
+      ],
+      "critical_errors": [],
+      "reason": "回答覆盖了主要参考要点，但未详细说明摘要生成方法。",
+      "judge_latency_seconds": 11.864,
+      "judge_prompt_tokens": 667,
+      "judge_completion_tokens": 102
+    },
+    {
+      "id": "direct-isolation",
+      "query": "怎样确保用户检索不到其他账号的知识？",
+      "gold_keys": [
+        "tenant_isolation"
+      ],
+      "answer_points": [
+        "user_id 过滤",
+        "approved",
+        "排除已删除"
+      ],
+      "tags": [
+        "direct",
+        "security"
+      ],
+      "answer": "核心是把隔离条件做成**所有查询的硬性条件**，而不是只靠前端不展示：\n\n- 所有知识、会话、任务和错题查询都必须包含**当前用户 ID**；知识检索还要同时限制为 **approved 且未删除**，从查询层防止访问其他账号数据。[知识#750]\n- 与审核流程配合：AI 审核后先生成待审核草稿，只有批准后的内容才进入正式知识库；正式检索只放行 approved 内容。[知识#756][知识#750]\n- 高风险操作人工确认、长文本与规划上下文隔离可作为补充防线，但它们本身**不能替代跨账号检索隔离**。[知识#743][知识#754]\n\n**模型补充（非知识库）**，落地时建议再检查：\n\n1. `current_user_id` 在服务端从登录态解析，忽略客户端传入的 `user_id`；在数据访问层和 Agent 工具中统一注入，禁止模型自行改成其他用户。\n2. 伪代码示例，字段名按实际 schema 调整：  \n   `WHERE user_id = :current_user_id AND status = 'approved' AND deleted_at IS NULL`\n3. 向量检索同样用 `user_id` 做 metadata filter；候选内容进入 LLM 上下文前完成过滤。按 ID 读取文档、草稿、会话、任务时，也单独校验资源归属，防止 IDOR 越权。\n4. 缓存键包含 `user_id`，搜索、分页、导出等入口复用同一套过滤；用两个账号做越权回归测试，并记录异常访问审计日志。\n\n注意：**approved/未删除只控制知识状态与可见性，不能替代 `user_id` 隔离。**",
+      "retrieved": [
+        {
+          "id": 750,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 756,
+          "title": "知识草稿批量审核"
+        },
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 15.8087,
+      "answer_latency_seconds": 52.9595,
+      "total_latency_seconds": 68.7682,
+      "prompt_tokens": 328,
+      "completion_tokens": 2058,
+      "total_tokens": 2386,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "user_id 过滤",
+        "approved",
+        "排除已删除"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答覆盖了所有参考要点，且补充了额外的安全措施，唯一不足是未明确强调 `user_id` 过滤是硬性条件。",
+      "judge_latency_seconds": 16.7558,
+      "judge_prompt_tokens": 612,
+      "judge_completion_tokens": 93
+    },
+    {
+      "id": "paraphrase-isolation",
+      "query": "不同账号之间的知识数据会被混合检索吗？",
+      "gold_keys": [
+        "tenant_isolation"
+      ],
+      "answer_points": [
+        "不会混合",
+        "按用户过滤"
+      ],
+      "tags": [
+        "paraphrase",
+        "security"
+      ],
+      "answer": "不会。所有知识、会话、任务和错题查询都必须包含当前用户 ID；检索还会限制为 **approved 且未删除** 的知识，以防止访问其他账号的数据。[知识#750]\n\n另外，“混合检索”指的是 **Embedding 语义检索 + 关键词检索**，不是跨账号混合数据：Embedding 擅长语义相似，关键词检索对专有名词和精确字段更稳定；Embedding 不可用时，会降级为标题、正文、标签和关联问题的关键词匹配。[知识#751] 这些检索方式仍受上述用户隔离条件约束。[知识#750]\n\n草稿也需批准后才进入正式知识库，正式检索又只覆盖 approved 且未删除的内容。[知识#756][知识#750]",
+      "retrieved": [
+        {
+          "id": 750,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 756,
+          "title": "知识草稿批量审核"
+        },
+        {
+          "id": 751,
+          "title": "Embedding 与关键词混合检索"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 13.3754,
+      "answer_latency_seconds": 24.2013,
+      "total_latency_seconds": 37.5767,
+      "prompt_tokens": 324,
+      "completion_tokens": 906,
+      "total_tokens": 1230,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "不会混合",
+        "按用户过滤"
+      ],
+      "missing_points": [
+        "未明确提及草稿状态"
+      ],
+      "critical_errors": [],
+      "reason": "回答正确且覆盖了主要要点，但未明确提及草稿状态。",
+      "judge_latency_seconds": 2.8459,
+      "judge_prompt_tokens": 385,
+      "judge_completion_tokens": 81
+    },
+    {
+      "id": "direct-fallback",
+      "query": "Embedding 接口失败后怎样继续搜索知识？",
+      "gold_keys": [
+        "hybrid_retrieval"
+      ],
+      "answer_points": [
+        "关键词降级",
+        "标题、正文、标签"
+      ],
+      "tags": [
+        "direct",
+        "fallback"
+      ],
+      "answer": "Embedding 接口失败后，可以**降级为关键词检索**，不必中断知识搜索：\n\n1. **跳过向量召回**：改为在知识的**标题、正文、标签和关联问题**中进行关键词匹配。[知识#751]\n2. **提取有效关键词**：优先保留问题中的专有名词、精确字段等；这类内容用关键词检索通常更稳定。[知识#751]\n3. **保留全部安全过滤条件**：查询必须包含**当前用户 ID**，并且只检索状态为 **approved**、且**未删除**的知识。不能因为接口降级而访问其他用户的数据或未批准内容。[知识#750]\n\n**模型补充（非知识库）**：工程实现上，可为 Embedding 设置短超时和有限重试，失败后记录降级状态并返回关键词检索结果；接口恢复后，再切回语义与关键词结合的检索方式。",
+      "retrieved": [
+        {
+          "id": 751,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 750,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 756,
+          "title": "知识草稿批量审核"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 11.9746,
+      "answer_latency_seconds": 21.6035,
+      "total_latency_seconds": 33.5781,
+      "prompt_tokens": 323,
+      "completion_tokens": 799,
+      "total_tokens": 1122,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "关键词降级",
+        "标题、正文、标签"
+      ],
+      "missing_points": [
+        "未提及关联问题"
+      ],
+      "critical_errors": [],
+      "reason": "回答正确覆盖了主要要点，但遗漏了关联问题。",
+      "judge_latency_seconds": 3.5368,
+      "judge_prompt_tokens": 423,
+      "judge_completion_tokens": 79
+    },
+    {
+      "id": "direct-task-recovery",
+      "query": "刷新页面后如何恢复入库任务进度？",
+      "gold_keys": [
+        "task_recovery"
+      ],
+      "answer_points": [
+        "任务 ID",
+        "事件 ID",
+        "SSE"
+      ],
+      "tags": [
+        "direct",
+        "reliability"
+      ],
+      "answer": "刷新后**不要重新创建入库任务**，而是用原任务 ID 做“快照恢复 + SSE 续传”：\n\n1. **恢复任务快照**：页面重新加载后，根据任务 ID 查询服务端。由于任务状态、阶段、进度和事件都已保存到数据库，可以直接渲染最新进度，并获取最后事件 ID。[知识#752]\n2. **重连 SSE**：携带任务 ID 和最后事件 ID 重新建立 SSE 连接，从断点继续接收进度事件，更新页面上的阶段和进度。[知识#752]\n3. **处理多实例场景**：如果刷新后可能连接到不同的 API 实例，可使用 Redis 作为任务队列，并通过 Redis Pub/Sub 广播任务事件，保证任意实例上的页面都能收到同一任务的进度。[知识#744]\n4. **避免重复执行**：若恢复过程中伴随任务重试或重复投递，应使用幂等键、唯一约束和阶段状态，确保只产生一次有效处理，或直接返回已有结果。[知识#797]\n\n整体流程即：\n\n```text\n任务 ID → 查询数据库中的任务快照 → 恢复页面进度\n       → 携带最后事件 ID 重连 SSE → 继续接收后续事件\n```\n\n**模型补充（非知识库）**：实现上可将 `taskId` 保存在 URL 或 `localStorage` 中；任务快照接口同时返回 `lastEventId`，重连接口可设计为：\n\n```http\nGET /tasks/{taskId}/events?after={lastEventId}\n```\n\n服务端按事件 ID 补发缺失事件，前端按事件 ID 去重，即可避免“先查快照、再重连 SSE”之间发生的事件丢失。整页刷新不同于原生 `EventSource` 的自动重连，通常需要显式传递最后事件 ID。",
+      "retrieved": [
+        {
+          "id": 752,
+          "title": "入库任务状态与页面恢复"
+        },
+        {
+          "id": 797,
+          "title": "后台任务幂等键"
+        },
+        {
+          "id": 744,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 756,
+          "title": "知识草稿批量审核"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 23.0677,
+      "answer_latency_seconds": 53.9554,
+      "total_latency_seconds": 77.023,
+      "prompt_tokens": 337,
+      "completion_tokens": 2044,
+      "total_tokens": 2381,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "任务 ID",
+        "事件 ID",
+        "SSE"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答覆盖了所有关键点，且逻辑清晰，没有关键错误。",
+      "judge_latency_seconds": 14.9833,
+      "judge_prompt_tokens": 617,
+      "judge_completion_tokens": 67
+    },
+    {
+      "id": "direct-prompt-injection",
+      "query": "长文档内容为什么不应该直接进入 Agent 规划上下文？",
+      "gold_keys": [
+        "prompt_injection"
+      ],
+      "answer_points": [
+        "提示注入",
+        "上下文膨胀",
+        "source_message_id"
+      ],
+      "tags": [
+        "direct",
+        "agent",
+        "safety"
+      ],
+      "answer": "核心不是“长文档完全不能被读取”，而是**不应把原文直接变成规划模型的常驻上下文**。规划上下文应主要承载任务指令、状态和必要证据，文档原作则作为数据独立管理。\n\n1. **避免指令与数据混淆**  \n   文档中可能包含命令式语句、任务描述甚至与当前任务冲突的内容。原文直接进入规划上下文，会增加其被当作 Agent 指令的风险。将原文保存为独立数据源，只向规划模型提供操作指令和 `source_message_id`，可以明确“文档是被处理的数据，不是控制 Agent 的指令”。[知识#754]\n\n2. **减少上下文膨胀，给多步规划留出空间**  \n   Agent 规划通常不是一次完成的。以 LangGraph 的 `plan`、`act` 循环为例，工具观察结果还需要持续传回规划节点。如果长文档原文一直占据上下文，就会挤压后续计划、工具结果和状态信息的空间。最大步骤数和明确终态解决的是无限循环问题，并不能解决长文档造成的上下文膨胀。[知识#742][知识#754]\n\n3. **塞入更多内容，不等于规划时能利用更多内容**  \n   超长上下文存在中间信息衰减：模型通常对开头和结尾更敏感，中间内容更容易被忽略。长文档无差别进入上下文，可能同时稀释关键指令和重要文档证据，使规划不稳定。因此应优先取回少量高相关内容，并把关键指令放在稳定位置。[知识#775]\n\n因此，更合理的方式是：**原文独立存储、通过 ID 引用，按当前规划需要读取少量相关片段，而不是全文常驻**。对于不断累积的对话或中间结果，也可以采用压缩思路，用摘要保留事实、用户偏好和未解决问题，从而控制 Token；知识库中这一做法明确针对长对话，长文档场景可借鉴其“保留规划所需信息、移出冗余原文”的原则。[知识#749]",
+      "retrieved": [
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 742,
+          "title": "LangGraph 有界 Agent 循环"
+        },
+        {
+          "id": 749,
+          "title": "长对话上下文压缩"
+        },
+        {
+          "id": 775,
+          "title": "长上下文中间信息衰减"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 20.5637,
+      "answer_latency_seconds": 41.7005,
+      "total_latency_seconds": 62.2642,
+      "prompt_tokens": 341,
+      "completion_tokens": 1452,
+      "total_tokens": 1793,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "避免指令与数据混淆",
+        "减少上下文膨胀",
+        "控制Token使用"
+      ],
+      "missing_points": [
+        "未提及原文作为独立数据源的具体好处"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本覆盖了主要要点，但未详细说明原文独立存储的具体优势。",
+      "judge_latency_seconds": 23.0593,
+      "judge_prompt_tokens": 664,
+      "judge_completion_tokens": 95
+    },
+    {
+      "id": "multi-security-context",
+      "query": "怎样同时控制 Agent 的权限和上下文成本？",
+      "gold_keys": [
+        "agent_tools",
+        "context_compression",
+        "prompt_injection"
+      ],
+      "answer_points": [
+        "工具分级",
+        "上下文压缩",
+        "长文本隔离"
+      ],
+      "tags": [
+        "multi",
+        "agent"
+      ],
+      "answer": "可以把权限、Token 预算和循环步数统一放进一个 **“plan → 检查 → act → 观察回传”的有界循环**：权限决定“能不能执行”，预算决定“带多少上下文”，步骤限制决定“最多运行多久”。\n\n### 1. 在工具执行前做权限门控\n\n为每个工具标记权限等级：**只读、普通写入、高风险操作**。`plan` 节点只负责提出调用计划，`act` 节点执行前再次检查权限。\n\n- **只读查询**：可以自动执行。[知识#755]\n- **普通写入**：不要默认与只读同等处理，应单独配置写入策略。\n- **高风险操作**：不直接产生副作用，而是创建 `pending_confirmation` 动作；只有用户确认后才执行，用户拒绝则不修改任何数据。删除知识、修改正式知识、合并类型等都属于这类场景。[知识#755][知识#743]\n\n因此，高风险调用的结果不是“执行成功/失败”，而应是“等待确认”；Agent 不应通过反复规划来绕过确认。\n\n### 2. 每轮显式分配上下文预算\n\n不要等材料超长后再截断，而应在调用模型前，为以下部分分配预算：[知识#778]\n\n- 系统指令；\n- 历史摘要；\n- 最近消息；\n- 检索知识；\n- 用户问题；\n- **最终回答的输出 Token 预留**。\n\n检索上下文优先保留高相关证据，并限制单条知识长度，避免一条长文档挤掉其他关键信息。[知识#778] 历史较长时保留摘要和最近消息，而不是无限拼接完整对话。\n\n### 3. 用有界循环同时限制失控执行和 Token 增长\n\nLangGraph 可设置 `plan`、`act` 节点，将工具观察结果传回规划节点，同时设置**最大步骤数和明确终态**，避免无限循环。[知识#742] 整体流程可以概括为：\n\n```text\n组装预算内上下文\n  → plan：决定下一步\n  → act 前检查权限与剩余预算\n      只读：执行\n      高风险：创建 pending_confirmation，进入等待确认状态\n  → 将必要观察结果传回 plan\n  → 步骤数 + 1\n  → 完成、等待确认、拒绝或达到上限时结束\n```\n\n步数上限不仅防止反复调用工具，也防止“工具结果—重新规划—再调用”持续放大上下文成本。\n\n### 模型补充（非知识库）：几个实用工程措施\n\n- **工具结果分层存储**：完整结果放在上下文外，prompt 只保留摘要、关键字段和引用 ID；确需细节时再通过只读工具取回，避免原始结果每轮重复进入上下文。\n- **超预算时有序降级**：先裁低相关检索和旧工具输出，再压缩历史；保留用户问题、必要权限约束、待确认动作的关键参数以及输出预算。\n- **确认不能只靠自然语言**：`pending_confirmation` 宜包含工具、参数摘要、风险说明和动作 ID；真正执行时由服务端重新鉴权并核对确认状态，不能仅凭模型声称“用户已同意”。\n- **分别监控两类指标**：权限侧关注未授权副作用数、高风险确认与拒绝情况；成本侧关注每任务 Token、工具观察占比、平均步骤数和达到步数/预算上限的比例。\n\n这样，高风险操作不会因为自动循环而直接落库，上下文也不会随着检索和工具调用无界膨胀。",
+      "retrieved": [
+        {
+          "id": 755,
+          "title": "Agent 工具权限分级"
+        },
+        {
+          "id": 778,
+          "title": "上下文 Token 预算"
+        },
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 742,
+          "title": "LangGraph 有界 Agent 循环"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 17.8118,
+      "answer_latency_seconds": 56.9126,
+      "total_latency_seconds": 74.7244,
+      "prompt_tokens": 336,
+      "completion_tokens": 1973,
+      "total_tokens": 2309,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "权限分级",
+        "上下文预算分配",
+        "有界循环限制"
+      ],
+      "missing_points": [
+        "未提及长文本隔离的具体措施"
+      ],
+      "critical_errors": [],
+      "reason": "回答覆盖了主要要点，但缺少长文本隔离的具体措施。",
+      "judge_latency_seconds": 17.1162,
+      "judge_prompt_tokens": 1110,
+      "judge_completion_tokens": 88
+    },
+    {
+      "id": "multi-reliable-site",
+      "query": "多用户可恢复的知识库网站需要哪些基础能力？",
+      "gold_keys": [
+        "redis_sse",
+        "task_recovery",
+        "tenant_isolation"
+      ],
+      "answer_points": [
+        "共享任务事件",
+        "状态恢复",
+        "用户隔离"
+      ],
+      "tags": [
+        "multi",
+        "infrastructure"
+      ],
+      "answer": "基于你给出的知识，这类网站的基础能力可以归纳为四项，分别对应**安全隔离、入库质量、操作安全、任务可恢复**：\n\n**1. 多用户数据隔离与检索过滤**\n所有知识、会话、任务、错题的查询都必须携带当前用户 ID，不能只靠页面隐藏来做隔离；检索时还要额外限定为 `approved` 且未删除的知识，既防止跨账号访问，也避免草稿或已删除内容进入结果。[知识#750]\n\n**2. 草稿先行、批量审核的入库管控**\nAI 审核完成后不直接写正式库，而是先生成待审核草稿；支持批量设置类型、删除草稿、选择部分知识点通过，只有批准后的内容才进入正式知识库。[知识#756] 这与上面的检索条件形成闭环：未批准的内容天然不会污染正式检索结果。\n\n**3. 高风险 Agent 操作的人工确认**\n删除知识、修改正式知识、合并类型等操作不直接执行，而是先创建 `pending_confirmation` 动作；用户确认后才产生副作用，拒绝则不修改任何数据。[知识#743] 这让 Agent 可以“提议”，但正式数据的变更权始终在人手里。\n\n**4. 任务状态持久化与页面恢复**\n入库任务的状态、阶段、进度和事件都保存到数据库，浏览器通过 SSE 接收进度；页面刷新后，可依据任务 ID 和最后事件 ID 恢复状态。[知识#752] 也就是说，长任务的进度不依赖当前页面存活，刷新不等于任务丢失。\n\n四者的关系是：用户隔离是数据安全底线，草稿审核决定“什么能进库”，人工确认管住“进库后怎么改”，任务持久化保证“长流程可中断、可接续”。\n\n---\n\n**模型补充（非知识库）**：要真正落地，通常还需要以下通用能力，供补全设计时参考：\n\n- **认证与服务端授权**：当前用户 ID 应由服务端从会话或令牌解析，而非信任客户端传参；除查询外，草稿审核、动作确认、任务恢复等写操作和读操作同样要校验资源归属，防止越权访问。\n- **状态流转与幂等**：草稿批准、动作确认/拒绝、任务恢复都应防重复提交；SSE 重连时按事件 ID 去重或续传，恢复任务时避免重复执行已完成的副作用。\n- **审计与可观测**：对审核通过、草稿删除、高风险动作的确认/拒绝、任务失败等保留记录，便于追责和排查“进度卡住”问题。\n- **备份与运维恢复**：页面可恢复不等于数据可恢复，知识、任务和确认动作所在的数据库仍需备份与恢复演练。\n- **验收测试**：至少覆盖跨账号访问被拒绝、草稿不出现在正式检索、拒绝确认后数据不变、刷新/断网后任务能续上这几类用例。",
+      "retrieved": [
+        {
+          "id": 750,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 756,
+          "title": "知识草稿批量审核"
+        },
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 752,
+          "title": "入库任务状态与页面恢复"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 15.2665,
+      "answer_latency_seconds": 55.0352,
+      "total_latency_seconds": 70.3016,
+      "prompt_tokens": 329,
+      "completion_tokens": 2064,
+      "total_tokens": 2393,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "用户隔离",
+        "入库质量",
+        "操作安全",
+        "任务可恢复"
+      ],
+      "missing_points": [
+        "状态流转与幂等",
+        "审计与可观测",
+        "备份与运维恢复",
+        "验收测试"
+      ],
+      "critical_errors": [],
+      "reason": "回答覆盖了核心要点，但未提及部分通用能力。",
+      "judge_latency_seconds": 16.5965,
+      "judge_prompt_tokens": 945,
+      "judge_completion_tokens": 106
+    },
+    {
+      "id": "direct-python-gil",
+      "query": "Python 的 GIL 会阻止多线程执行 CPU 密集型代码吗？",
+      "gold_keys": [
+        "python_gil"
+      ],
+      "answer_points": [
+        "同一时刻通常只有一个线程执行 Python 字节码",
+        "I/O 密集型适合多线程",
+        "CPU 密集型使用多进程"
+      ],
+      "tags": [
+        "direct",
+        "python"
+      ],
+      "answer": "不会阻止代码执行，但会限制其并行加速效果。在 CPython 中，GIL 使同一时刻通常只有一个线程执行 Python 字节码，因此纯 Python 的 CPU 密集型多线程程序仍能运行，只是各线程主要交替执行，通常无法通过多核获得明显提速，甚至可能因线程切换和 GIL 争抢而变慢。[知识#757]\n\n所以：\n- **I/O 密集型任务**：通常适合多线程。\n- **CPU 密集型任务**：通常考虑**多进程**，或使用会在计算期间**释放 GIL 的扩展模块**。[知识#757]\n\n简言之，GIL 主要影响的是“能否利用多核并行提速”，而不是“代码能不能用多线程跑”。",
+      "retrieved": [
+        {
+          "id": 757,
+          "title": "Python GIL 与多线程"
+        },
+        {
+          "id": 758,
+          "title": "asyncio 事件循环与协程调度"
+        },
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 796,
+          "title": "消息队列与后台任务"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 13.521,
+      "answer_latency_seconds": 21.2797,
+      "total_latency_seconds": 34.8007,
+      "prompt_tokens": 378,
+      "completion_tokens": 748,
+      "total_tokens": 1126,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "GIL 对 CPU 密集型任务的影响",
+        "多线程适合 I/O 密集型任务",
+        "CPU 密集型任务应使用多进程或特定扩展模块"
+      ],
+      "missing_points": [
+        "未明确指出 GIL 不阻止代码执行，但限制了加速效果"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本正确，但表述不够清晰，未明确指出 GIL 不阻止代码执行。",
+      "judge_latency_seconds": 12.5791,
+      "judge_prompt_tokens": 430,
+      "judge_completion_tokens": 126
+    },
+    {
+      "id": "paraphrase-asyncio",
+      "query": "协程等待网络响应时为什么不会阻塞其他请求？",
+      "gold_keys": [
+        "asyncio_loop"
+      ],
+      "answer_points": [
+        "主动挂起",
+        "控制权交回事件循环",
+        "继续调度其他任务"
+      ],
+      "tags": [
+        "paraphrase",
+        "python"
+      ],
+      "answer": "因为**协程挂起的是当前任务，并主动把事件循环让出来**，不是让整个线程停在原地等响应。\n\n根据 asyncio 的调度机制，协程在等待网络或磁盘 I/O 时会主动挂起，把控制权交回事件循环；事件循环利用这段时间调度其他任务，因此单线程也能并发处理大量等待型操作。[知识#758]\n\n**模型补充（非知识库）**：以两个请求为例，过程大致是：\n\n1. 请求 A 执行到 `await 网络请求`，开始等待响应，A 在此处暂停。\n2. 事件循环不陪 A 一起等，而是转去处理请求 B、接收新连接，或运行其他已经就绪的任务。\n3. 事件循环通过操作系统的 I/O 就绪/完成通知得知 A 的响应可以继续处理后，再重新调度 A，让它从 `await` 之后继续执行。\n\n所以，单线程并不是同时执行 A、B 两段代码，而是**把 A 等待网络的空闲时间用来执行 B**。\n\n这个机制有几个重要前提：\n\n- `await` 背后必须确实是异步、非阻塞 I/O。若使用同步阻塞请求、`time.sleep()`、同步数据库驱动，或者进行长时间 CPU 计算，当前任务不会主动让出事件循环，仍可能拖住其他请求。\n- 它提升的是 **I/O 等待期间的并发处理能力**，不等于 CPU 并行，也不会让纯计算代码自动加速。\n- 数据库访问也是同样原理：FastAPI 配合异步 SQLAlchemy 和 aiomysql，可以在等待数据库 I/O 时释放事件循环。[知识#747]\n\n一句话概括：**等待响应时先挂起当前协程，让线程去处理别的请求；响应就绪后，再回来继续执行。**",
+      "retrieved": [
+        {
+          "id": 758,
+          "title": "asyncio 事件循环与协程调度"
+        },
+        {
+          "id": 796,
+          "title": "消息队列与后台任务"
+        },
+        {
+          "id": 747,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 744,
+          "title": "Redis 支持多实例任务和 SSE"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 11.6809,
+      "answer_latency_seconds": 53.9477,
+      "total_latency_seconds": 65.6287,
+      "prompt_tokens": 361,
+      "completion_tokens": 2005,
+      "total_tokens": 2366,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "主动挂起",
+        "控制权交回事件循环",
+        "继续调度其他任务"
+      ],
+      "missing_points": [
+        "未明确指出事件循环通过操作系统通知得知响应就绪"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本正确，涵盖了主要要点，但未明确事件循环通过操作系统通知得知响应就绪。",
+      "judge_latency_seconds": 13.2811,
+      "judge_prompt_tokens": 638,
+      "judge_completion_tokens": 103
+    },
+    {
+      "id": "direct-session-lifecycle",
+      "query": "SQLAlchemy 的 Session 为什么应该按请求创建和关闭？",
+      "gold_keys": [
+        "db_session"
+      ],
+      "answer_points": [
+        "管理身份映射和事务",
+        "避免长事务",
+        "避免连接泄漏"
+      ],
+      "tags": [
+        "direct",
+        "backend"
+      ],
+      "answer": "SQLAlchemy 的 **Session 同时管理事务和身份映射**。按请求创建、在请求结束后关闭，可以避免长事务、数据库连接泄漏，以及跨请求的状态污染。[知识#759] 在 FastAPI 中，可以通过 `Depends` 和 `yield` 依赖注入 Session，并由框架在请求结束后执行清理逻辑。[知识#761] 对异步 SQLAlchemy + aiomysql 也是如此；异步主要让数据库 I/O 等待期间释放事件循环，并不改变 Session 应有明确生命周期的要求。[知识#747]\n\n**模型补充（非知识库）**：具体原因如下：\n\n1. **让事务边界清晰**\n   - 一个请求中的修改可以统一提交；失败时统一回滚。\n   - 如果 Session 长期存活，事务可能一直不结束，导致连接长期被占用，并可能延长锁、数据库快照等资源的持有时间。\n\n2. **及时归还连接**\n   - Session 不是连接本身，但可能持有从连接池检出的连接。\n   - `close()` 会释放其事务和连接相关资源，通常把连接归还连接池，而不是关闭整个数据库引擎。\n   - 忘记关闭容易在高并发下耗尽连接池。\n\n3. **隔离身份映射和未提交状态**\n   - Session 会缓存 ORM 对象，并跟踪新增、修改、删除等状态。\n   - 跨请求复用可能把上一个请求的旧对象、未 flush 的修改或失败后的脏状态带到下一个请求，还可能造成缓存不断增长、数据看起来“不新鲜”。\n\n4. **避免并发请求互相干扰**\n   - Session 是有状态对象，不适合作为全局单例供多个请求共享，否则不同请求可能交错执行 flush、commit 或 rollback。\n   - `AsyncSession` 也不应被多个并发任务随意同时使用；异步化并没有让它变成可共享的全局状态容器。\n\n常见写法是：\n\n```python\nasync def get_db() -> AsyncIterator[AsyncSession]:\n    async with SessionLocal() as session:\n        try:\n            yield session\n            # 是否在依赖中统一 commit，或交给业务层控制，按项目事务约定决定\n        except Exception:\n            await session.rollback()\n            raise\n        # 退出 async with 时会关闭 Session\n```\n\n因此，**全局共享的通常是 `Engine` 和 session 工厂，而不是某个 Session 实例**。另外，“按请求”不等于“每条 SQL 都新建 Session”；请求后的后台任务也不应继续使用请求 Session，而应自行创建并关闭新的 Session。",
+      "retrieved": [
+        {
+          "id": 759,
+          "title": "SQLAlchemy Session 生命周期"
+        },
+        {
+          "id": 747,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 761,
+          "title": "FastAPI 依赖注入"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 17.1654,
+      "answer_latency_seconds": 61.5526,
+      "total_latency_seconds": 78.7179,
+      "prompt_tokens": 360,
+      "completion_tokens": 2115,
+      "total_tokens": 2475,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "管理身份映射和事务",
+        "避免长事务",
+        "避免连接泄漏"
+      ],
+      "missing_points": [
+        "未提及跨请求状态污染"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本正确，覆盖了主要要点，但缺少提及跨请求状态污染。",
+      "judge_latency_seconds": 17.177,
+      "judge_prompt_tokens": 787,
+      "judge_completion_tokens": 92
+    },
+    {
+      "id": "direct-connection-pool",
+      "query": "数据库连接池有什么作用？",
+      "gold_keys": [
+        "connection_pool"
+      ],
+      "answer_points": [
+        "复用连接",
+        "减少连接建立开销"
+      ],
+      "tags": [
+        "direct",
+        "backend"
+      ],
+      "answer": "数据库连接池的核心作用是**复用连接、控制连接数量**：\n\n- **降低连接开销**：预先维护一批可复用连接，避免每次查询都重新建立 TCP 连接并完成数据库认证，从而减少开销和请求延迟。[知识#760]\n- **控制数据库压力**：通过池大小限制应用同时使用的连接数。池过小会导致请求排队等待，过大则会增加数据库压力，因此需要与数据库的承载能力匹配。[知识#760]\n\n**模型补充（非知识库）**：连接池通常还提供获取超时、空闲连接回收、健康检查等生命周期管理能力，有助于处理失效连接和降低连接泄漏风险。但它主要优化“连接的获取与管理”，并不会让 SQL 本身执行得更快；使用时仍应及时结束事务并归还连接。",
+      "retrieved": [
+        {
+          "id": 760,
+          "title": "数据库连接池"
+        },
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 747,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 745,
+          "title": "向量数据库的适用场景"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 14.3267,
+      "answer_latency_seconds": 15.1789,
+      "total_latency_seconds": 29.5056,
+      "prompt_tokens": 359,
+      "completion_tokens": 590,
+      "total_tokens": 949,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "复用连接",
+        "降低连接开销",
+        "控制数据库压力"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答覆盖了主要参考要点，但未提及连接池的生命周期管理能力。",
+      "judge_latency_seconds": 12.3237,
+      "judge_prompt_tokens": 391,
+      "judge_completion_tokens": 73
+    },
+    {
+      "id": "paraphrase-fastapi-dependencies",
+      "query": "FastAPI 路由如何复用认证和数据库资源？",
+      "gold_keys": [
+        "fastapi_dependencies"
+      ],
+      "answer_points": [
+        "Depends",
+        "解析依赖图",
+        "yield 依赖负责清理"
+      ],
+      "tags": [
+        "paraphrase",
+        "backend"
+      ],
+      "answer": "核心是用 **FastAPI 依赖注入复用“获取数据库 Session”和“识别当前用户”的逻辑**，避免每个路由重复编写。`Depends` 会解析依赖图，`yield` 依赖还能在请求结束后执行清理。[知识#761] 数据库 Session 应按请求创建、关闭，不要跨请求共享；异步 SQLAlchemy 配合 aiomysql，可在等待数据库 I/O 时释放事件循环。[知识#747]\n\n### 模型补充（非知识库）：简化示例\n\n工程上通常复用应用级的 **Engine 和 Session 工厂**，但每个请求使用独立的 `AsyncSession`：\n\n```python\nfrom typing import AsyncIterator\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.security import OAuth2PasswordBearer\nfrom sqlalchemy.ext.asyncio import (\n    AsyncSession, async_sessionmaker, create_async_engine\n)\n\napp = FastAPI()\n\n# 应用级资源：复用 Engine、连接池和 Session 工厂\nengine = create_async_engine(\"mysql+aiomysql://user:pass@host/db\")\nSessionFactory = async_sessionmaker(engine, expire_on_commit=False)\n\nasync def get_db() -> AsyncIterator[AsyncSession]:\n    async with SessionFactory() as session:\n        yield session  # 请求清理阶段关闭 Session\n\noauth2 = OAuth2PasswordBearer(tokenUrl=\"/auth/login\")\n\nasync def get_current_user(\n    token: str = Depends(oauth2),\n    db: AsyncSession = Depends(get_db),\n) -> \"User\":\n    # 自行实现：校验签名、有效期、吊销状态等，失败时统一抛出 401\n    user_id = verify_access_token(token)\n\n    user = await db.get(User, user_id)\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"Invalid authentication\")\n    return user\n\n@app.get(\"/me\")\nasync def read_me(user: \"User\" = Depends(get_current_user)):\n    return {\"id\": user.id, \"name\": user.name}\n\n@app.get(\"/items\")\nasync def list_items(\n    db: AsyncSession = Depends(get_db),\n    user: \"User\" = Depends(get_current_user),\n):\n    # 使用 db 查询当前用户的数据\n    ...\n```\n\n这样组合有几个关键点：\n\n- **认证可嵌套数据库依赖**：`get_current_user` 自己依赖 `get_db`，路由只需声明需要当前用户。\n- **同一请求内可共享 Session**：`Depends` 默认缓存同一依赖的结果，因此示例中认证和路由通常使用的是同一个请求级 Session；不同请求之间不会共享。\n- **复用的是代码和连接池，不是全局 Session**：不要设置全局 `AsyncSession` 或全局 `current_user`，否则容易造成并发请求间的数据和事务串扰。\n- **整组路由可统一认证**：例如 `APIRouter(dependencies=[Depends(get_current_user)])`；如果处理函数还需要用户对象，再在参数中注入。\n- **写操作明确事务边界**：上述 `get_db` 不自动提交，业务代码应显式 `commit`，失败时 `rollback`，避免依赖函数误提交部分业务操作。\n\n另外，认证逻辑复用后，登录、注册和刷新令牌接口仍应单独限流，按 IP、账号或设备设置带时间窗口的限流键，并返回明确的重试时间。[知识#792]",
+      "retrieved": [
+        {
+          "id": 761,
+          "title": "FastAPI 依赖注入"
+        },
+        {
+          "id": 747,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 792,
+          "title": "认证接口限流"
+        },
+        {
+          "id": 762,
+          "title": "Pydantic 请求响应校验"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 11.6219,
+      "answer_latency_seconds": 228.6982,
+      "total_latency_seconds": 240.3201,
+      "prompt_tokens": 358,
+      "completion_tokens": 4063,
+      "total_tokens": 4421,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "依赖注入",
+        "解析依赖图",
+        "yield 依赖负责清理",
+        "认证可嵌套数据库依赖",
+        "同一请求内可共享 Session",
+        "复用的是代码和连接池，不是全局 Session",
+        "整组路由可统一认证",
+        "写操作明确事务边界"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了主要知识点，但未明确提及`Depends`的具体用法和依赖图解析机制。",
+      "judge_latency_seconds": 18.9158,
+      "judge_prompt_tokens": 950,
+      "judge_completion_tokens": 135
+    },
+    {
+      "id": "direct-pydantic-validation",
+      "query": "Pydantic 在 FastAPI 接口边界有什么作用？",
+      "gold_keys": [
+        "pydantic_validation"
+      ],
+      "answer_points": [
+        "校验类型和必填项",
+        "定义响应结构",
+        "校验失败返回 422"
+      ],
+      "tags": [
+        "direct",
+        "backend"
+      ],
+      "answer": "**核心作用：Pydantic 是 FastAPI 接口边界的“数据契约 + 校验转换层”。**\n\n- **校验请求数据**：通过模型声明字段类型、是否必填、默认值及约束，例如长度、数值范围等。FastAPI 会将请求数据转换并校验为模型实例；转换或校验失败时，自动返回统一的 **422** 错误，路由函数只需处理已通过校验的数据。[知识#762]\n- **定义响应结构**：通过 `response_model` 等机制声明接口应返回的数据结构，使请求和响应都有明确契约。[知识#762]\n\n```python\nfrom pydantic import BaseModel, Field\n\nclass CreateUser(BaseModel):\n    name: str = Field(min_length=1, max_length=50)\n    age: int = Field(ge=0, le=150)\n\nclass UserOut(BaseModel):\n    id: int\n    name: str\n    age: int\n\n@app.post(\"/users\", response_model=UserOut)\ndef create_user(payload: CreateUser):\n    # payload 已经是校验后的 CreateUser 实例\n    ...\n```\n\n这里 `CreateUser` 管入参，`UserOut` 管出参，避免在路由中散落大量手工取字段、转类型和判空代码。\n\n**模型补充（非知识库）**：\n\n- Pydantic 模型还会用于生成 OpenAPI/Swagger 文档；`response_model` 可参与响应字段过滤，避免意外暴露密码等内部字段。\n- Pydantic 负责的是**结构和数据约束**，不替代业务校验。例如“用户名已存在”“库存不足”仍需业务层或数据库检查，并按业务语义返回合适错误。\n- 上述 **422** 主要指请求数据解析、类型转换或校验失败，并不表示所有服务端异常都会返回 422。",
+      "retrieved": [
+        {
+          "id": 762,
+          "title": "Pydantic 请求响应校验"
+        },
+        {
+          "id": 761,
+          "title": "FastAPI 依赖注入"
+        },
+        {
+          "id": 747,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 779,
+          "title": "Function Calling 与结构化工具调用"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 22.7632,
+      "answer_latency_seconds": 47.799,
+      "total_latency_seconds": 70.5622,
+      "prompt_tokens": 357,
+      "completion_tokens": 1796,
+      "total_tokens": 2153,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 92,
+      "covered_points": [
+        "校验类型和必填项",
+        "定义响应结构",
+        "校验失败返回 422"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答覆盖了主要参考要点，但未明确指出 Pydantic 不处理业务逻辑校验。",
+      "judge_latency_seconds": 26.499,
+      "judge_prompt_tokens": 661,
+      "judge_completion_tokens": 85
+    },
+    {
+      "id": "direct-alembic",
+      "query": "数据库结构升级为什么需要 Alembic 迁移？",
+      "gold_keys": [
+        "alembic"
+      ],
+      "answer_points": [
+        "版本控制",
+        "按 revision 升级",
+        "按 down_revision 回滚"
+      ],
+      "tags": [
+        "direct",
+        "backend"
+      ],
+      "answer": "需要 Alembic 的核心原因，不是“手写 SQL 改不了表”，而是要把数据库结构变更变成**可版本管理、可重复执行、可回滚**的发布过程。\n\n1. **结构变化有明确版本和顺序**  \n   Alembic 将每次结构变化记录为迁移文件，通过 `revision` / `down_revision` 形成迁移链。升级时按顺序执行，回滚时反向运行，避免“这个环境加了列、那个环境忘了加索引”之类的结构漂移。[知识#763]\n\n2. **开发、测试、生产使用同一套变更**  \n   各环境执行相同的迁移文件，而不是分别手工修改数据库，因此结构更容易保持一致，也能明确知道当前环境升级到了哪个版本。[知识#763]\n\n3. **更适合已有生产数据的增量升级**  \n   生产环境不能简单地直接删字段、改字段。更稳妥的做法是分阶段进行：先添加可空列，回填并验证数据，再切换应用读写，最后移除旧字段，同时保持旧版本兼容，以支持可回滚部署。Alembic 可以承载这些迁移步骤，但分阶段方案本身仍需要人工设计。[知识#798]\n\n4. **结构与代码发布能够对应起来**  \n   新版代码往往依赖新表、新列或新约束。迁移文件让“代码升级到哪个版本”和“数据库应升级到什么结构”可以配套管理，减少发布顺序不清导致的问题。\n\n**模型补充（非知识库）：** Alembic 并不自动保证零停机、数据安全或回滚一定无损。例如，删除字段后再执行结构回滚，并不会自动恢复原字段的数据；自动生成的迁移脚本也应人工审查。对于大表变更，还应评估锁表和执行耗时，在预发布环境演练升级与回滚，并做好备份。\n\n简言之：**ORM 模型描述目标结构，Alembic 迁移描述如何从旧结构一步步走到目标结构，并在需要时按迁移链退回。**",
+      "retrieved": [
+        {
+          "id": 763,
+          "title": "Alembic 数据库迁移"
+        },
+        {
+          "id": 798,
+          "title": "数据库增量迁移"
+        },
+        {
+          "id": 747,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 759,
+          "title": "SQLAlchemy Session 生命周期"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 20.1578,
+      "answer_latency_seconds": 42.1085,
+      "total_latency_seconds": 62.2663,
+      "prompt_tokens": 354,
+      "completion_tokens": 1472,
+      "total_tokens": 1826,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 92,
+      "covered_points": [
+        "结构变化有明确版本和顺序",
+        "开发、测试、生产使用同一套变更",
+        "更适合已有生产数据的增量升级",
+        "结构与代码发布能够对应起来"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，仅模型补充部分略显冗余，但不影响核心结论。",
+      "judge_latency_seconds": 30.0471,
+      "judge_prompt_tokens": 684,
+      "judge_completion_tokens": 106
+    },
+    {
+      "id": "direct-transaction",
+      "query": "事务提交和回滚分别解决什么问题？",
+      "gold_keys": [
+        "db_transaction"
+      ],
+      "answer_points": [
+        "原子单元",
+        "commit 永久提交",
+        "rollback 撤销未提交修改"
+      ],
+      "tags": [
+        "direct",
+        "database"
+      ],
+      "answer": "简单说：**提交负责“成功收尾”，回滚负责“失败清理”。**\n\n- **提交（commit）**：解决事务内多个操作全部成功后，如何让修改正式生效并永久保留的问题。提交后，这些修改成为事务的完整结果；按照 ACID 的持久性要求，已经提交的数据在故障后仍应保留。[知识#764][知识#782]\n- **回滚（rollback）**：解决事务中途异常、操作失败或业务主动取消时，如何撤销该事务**尚未提交的修改**的问题。它避免只完成一部分写入，配合“要么全部成功、要么全部撤销”保证原子性，防止数据库留下不一致的中间结果。[知识#764][知识#782]\n\n从底层机制看，已提交数据的崩溃恢复和持久性通常依赖 **redo log**；回滚则可利用 **undo log** 保存的旧版本，undo log 同时也支持 MVCC。[知识#785]\n\n**注意**：模型补充（非知识库）：回滚不是通用的“后悔药”，不能直接用普通 `rollback` 撤销已经提交的事务；已提交结果若需要更正，通常要执行补偿操作或采用其他数据恢复手段。",
+      "retrieved": [
+        {
+          "id": 764,
+          "title": "数据库事务提交与回滚"
+        },
+        {
+          "id": 785,
+          "title": "redo、undo 与 binlog"
+        },
+        {
+          "id": 782,
+          "title": "数据库事务 ACID"
+        },
+        {
+          "id": 783,
+          "title": "事务隔离级别"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 18.5103,
+      "answer_latency_seconds": 41.0398,
+      "total_latency_seconds": 59.55,
+      "prompt_tokens": 355,
+      "completion_tokens": 1476,
+      "total_tokens": 1831,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "提交负责成功收尾",
+        "回滚负责失败清理",
+        "提交解决修改永久保留",
+        "回滚解决撤销未提交修改"
+      ],
+      "missing_points": [
+        "未提及事务的原子性"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本正确，但未提及事务的原子性。",
+      "judge_latency_seconds": 26.2901,
+      "judge_prompt_tokens": 498,
+      "judge_completion_tokens": 100
+    },
+    {
+      "id": "paraphrase-n-plus-one",
+      "query": "ORM 列表查询为什么会变成一次主查询加很多次关联查询？",
+      "gold_keys": [
+        "n_plus_one"
+      ],
+      "answer_points": [
+        "N+1 查询",
+        "selectinload 或 join",
+        "批量查询"
+      ],
+      "tags": [
+        "paraphrase",
+        "database"
+      ],
+      "answer": "这通常就是 ORM 的 **N+1 查询问题**：列表先查出 N 条主记录，产生 1 次主查询；随后再为每条主记录单独查询关联对象，产生 N 次关联查询，合计 **1+N 次 SQL**。可以使用 `selectinload`、`join` 或批量查询减少数据库往返。[知识#765]\n\n**模型补充（非知识库）——为什么会逐条触发：**\n\n很多 ORM 的关联属性默认采用懒加载。执行列表查询时，它只查询主表；之后代码在循环、序列化或模板渲染中访问关联属性，ORM 才发现关联数据尚未加载，于是隐式补发 SQL。例如：\n\n```python\nposts = session.query(Post).all()  # 1 次：SELECT * FROM post\n\nfor post in posts:\n    print(post.author.name)        # 每个 post 都可能触发：\n                                   # SELECT * FROM user WHERE id = ?\n```\n\n如果列表有 100 条记录，就可能变成 `1 + 100` 次查询。问题在于，代码表面上只是读取 `post.author`，实际上却隐藏了一次数据库 I/O，因此查询次数会随列表长度线性增长。\n\n**优化方向：**\n\n- `selectinload`：主查询后，按关联键集合做一次 `IN` 批量加载；单个关联通常可从 `1+N` 降为 `1+1`。\n- `join`：一次 SQL 取回主表和关联表，但一对多场景可能产生重复行，并影响分页。\n- 手动批量查询：先收集关联 ID，再用一次 `IN` 查询取回，最后在内存中组装。\n\n以上三种方向来自知识库。[知识#765] 各方式的具体行为说明为**模型补充（非知识库）**。\n\n排查时应重点看 **SQL 总条数是否随列表长度增长**，而不只是单条 SQL 快不快。`EXPLAIN` 可以检查单条语句的访问类型、索引和扫描行数等，但不能发现多发了 N 条 SQL。[知识#786] 连接池也只能减少建立连接的开销，并不会减少这 `1+N` 次查询本身。[知识#760]",
+      "retrieved": [
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 760,
+          "title": "数据库连接池"
+        },
+        {
+          "id": 786,
+          "title": "MySQL EXPLAIN 执行计划"
+        },
+        {
+          "id": 781,
+          "title": "MySQL 覆盖索引与回表"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 15.9363,
+      "answer_latency_seconds": 63.1982,
+      "total_latency_seconds": 79.1346,
+      "prompt_tokens": 364,
+      "completion_tokens": 2445,
+      "total_tokens": 2809,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "N+1 查询",
+        "selectinload 或 join",
+        "批量查询"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，解释了 N+1 查询的原因及优化方法，但未明确提及连接池对 N+1 问题无直接影响。",
+      "judge_latency_seconds": 15.4133,
+      "judge_prompt_tokens": 739,
+      "judge_completion_tokens": 90
+    },
+    {
+      "id": "direct-refresh-token",
+      "query": "已经存在访问令牌了，为什么还需要刷新令牌？",
+      "gold_keys": [
+        "refresh_token"
+      ],
+      "answer_points": [
+        "访问令牌短有效期",
+        "刷新令牌换新令牌",
+        "支持撤销和轮换"
+      ],
+      "tags": [
+        "direct",
+        "security"
+      ],
+      "answer": "核心是把**“访问资源”**和**“维持登录状态”**分开，用两种令牌兼顾安全性与使用体验。\n\n- **访问令牌：短期、高频使用。**它随业务请求频繁使用，暴露机会相对较多，因此有效期应较短；即使泄露，攻击者可利用的时间窗口也较小。[知识#766]\n- **刷新令牌：长期、低频使用。**它不用于日常业务请求，只在访问令牌过期后换取新令牌，并应支持服务端撤销和轮换。[知识#766]\n\n这样可以避免两个极端：\n\n| 方案 | 主要问题 |\n|---|---|\n| 只有一个长期访问令牌 | 不需要频繁续期，但一旦泄露，风险窗口很长 |\n| 只有一个短期访问令牌 | 泄露风险窗口较短，但过期后可能要频繁重新登录或重新授权 |\n| 访问令牌＋刷新令牌 | 日常凭据短命，同时可以续期，不必反复提交账号密码 |\n\n刷新令牌还提供了一个**长期会话的控制点**：用户退出、修改密码或发现异常时，服务端可以撤销刷新令牌，阻止继续续期；已经发出的短期访问令牌也会很快自然过期。[知识#766]\n\n不过，**刷新令牌本身也是高价值凭据，并非加上它就自动安全**。它应存放在 HttpOnly Cookie 中，并支持撤销和轮换；公网部署还应使用 HTTPS、开启 `Secure`，可用 `SameSite=Lax` 降低跨站请求携带 Cookie 的风险。[知识#766][知识#746] 刷新令牌接口也需要限流，降低暴力破解和资源消耗。[知识#792]\n\n**模型补充（非知识库）：**双令牌并非所有系统的必需方案，例如纯服务端 Session，或可以接受频繁重新登录的短时会话，都可以不采用。若使用刷新令牌轮换，通常还建议检测旧令牌被重复使用的情况，以及时发现可能的令牌窃取。\n\n一句话概括：**访问令牌决定“这次能否访问”，刷新令牌决定“是否还允许继续续期”。**",
+      "retrieved": [
+        {
+          "id": 766,
+          "title": "访问令牌与刷新令牌"
+        },
+        {
+          "id": 792,
+          "title": "认证接口限流"
+        },
+        {
+          "id": 746,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 778,
+          "title": "上下文 Token 预算"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 13.595,
+      "answer_latency_seconds": 51.4461,
+      "total_latency_seconds": 65.0411,
+      "prompt_tokens": 349,
+      "completion_tokens": 1750,
+      "total_tokens": 2099,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 92,
+      "covered_points": [
+        "访问令牌短有效期",
+        "刷新令牌换新令牌",
+        "支持撤销和轮换"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了主要要点，但未明确提及刷新令牌用于维持登录状态。",
+      "judge_latency_seconds": 24.8675,
+      "judge_prompt_tokens": 686,
+      "judge_completion_tokens": 78
+    },
+    {
+      "id": "direct-idempotency",
+      "query": "重复提交同一个写请求时如何保证结果一致？",
+      "gold_keys": [
+        "idempotency"
+      ],
+      "answer_points": [
+        "幂等键",
+        "唯一约束",
+        "状态机"
+      ],
+      "tags": [
+        "direct",
+        "backend"
+      ],
+      "answer": "核心是**把写接口做成幂等**：同一个请求执行多次，与执行一次得到相同业务结果，而不是只依赖前端防重复点击。[知识#767]\n\n知识库给出的关键手段：\n\n- **幂等键**：同一业务请求重试时携带同一个唯一键，服务端据此识别重复请求；重复投递只产生一次有效处理，或返回已有结果。[知识#767][知识#797]\n- **唯一约束**：用数据库唯一约束兜底，例如订单号、幂等键唯一索引，防止重复支付、重复创建。[知识#767]\n- **状态机**：限制合法状态流转，已经支付、创建或删除完成的记录，不再被重复请求推进。[知识#767]\n- **事务**：多步写入放在同一事务中，成功才 commit，异常 rollback，避免重试时基于“写了一半”的状态继续处理。[知识#764]\n\n**模型补充（非知识库）**，一个常见落地流程：\n\n1. 客户端为一次业务操作生成幂等键；超时、网络失败后的重试必须沿用原键，不能重新生成。\n2. 服务端通过“插入幂等记录并依赖唯一约束”来抢占处理权，不要只做“先查询、不存在再写入”，因为并发下两个请求可能同时通过查询。\n3. 若幂等键已存在且处理完成，直接返回首次保存的业务结果；若仍在处理中，返回处理中或引导客户端稍后查询。\n4. 若抢占成功，在事务内完成业务写入，同时记录处理状态和响应结果；失败则回滚，并明确该键后续能否重试。\n\n还要注意：短信、第三方调用、消息投递等外部副作用也要纳入同一幂等设计；幂等键通常需要作用域和保留期，例如按“用户 + 接口 + 幂等键”区分。后台任务或消息消费者因超时重试重复执行时，也可使用幂等键、唯一约束和阶段状态。[知识#797]\n\n简言之：**唯一约束保证只生效一次，状态机防止重复推进，事务避免部分写入，幂等键配合结果保存让重复请求返回已有结果。**",
+      "retrieved": [
+        {
+          "id": 767,
+          "title": "接口幂等与重复请求"
+        },
+        {
+          "id": 797,
+          "title": "后台任务幂等键"
+        },
+        {
+          "id": 764,
+          "title": "数据库事务提交与回滚"
+        },
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 11.9256,
+      "answer_latency_seconds": 40.7668,
+      "total_latency_seconds": 52.6924,
+      "prompt_tokens": 345,
+      "completion_tokens": 1698,
+      "total_tokens": 2043,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "幂等键",
+        "唯一约束",
+        "状态机"
+      ],
+      "missing_points": [
+        "未明确提及事务在幂等设计中的作用"
+      ],
+      "critical_errors": [],
+      "reason": "回答覆盖了主要知识点，但未明确提及事务在幂等设计中的作用，因此扣分。",
+      "judge_latency_seconds": 28.7409,
+      "judge_prompt_tokens": 702,
+      "judge_completion_tokens": 86
+    },
+    {
+      "id": "direct-cosine",
+      "query": "Embedding 检索怎样比较两段文本的语义相似度？",
+      "gold_keys": [
+        "cosine_similarity"
+      ],
+      "answer_points": [
+        "向量",
+        "余弦相似度",
+        "夹角"
+      ],
+      "tags": [
+        "direct",
+        "rag"
+      ],
+      "answer": "两段文本通常按 **“文本 → Embedding 向量 → 余弦相似度”** 来比较：\n\n1. **向量化**：将两段文本分别映射为向量 \\(\\mathbf{a}\\)、\\(\\mathbf{b}\\)。[知识#768]\n2. **计算余弦相似度**：通过两个向量的夹角判断语义接近程度，余弦值越大，通常表示语义越相似。[知识#768]\n3. **用于检索排序**：如果是从多段文本中检索，则计算查询文本与各候选文本的相似度，按分数排序并取 Top-K；大规模场景可用向量索引减少逐条扫描。[知识#769]\n\n**模型补充（非知识库）**：余弦相似度的计算公式为：\n\n\\[\n\\operatorname{sim}(\\mathbf{a},\\mathbf{b})\n=\\frac{\\mathbf{a}\\cdot\\mathbf{b}}\n{\\|\\mathbf{a}\\|\\,\\|\\mathbf{b}\\|}\n\\]\n\n实际使用时，两段文本应由**同一个 Embedding 模型**编码，确保处于同一向量空间；若向量已做 L2 归一化，直接计算点积即可得到余弦相似度。相似度阈值没有通用标准，例如不能简单认定“大于 0.8 就一定相似”，应结合具体模型和业务数据校准。",
+      "retrieved": [
+        {
+          "id": 768,
+          "title": "Embedding 余弦相似度"
+        },
+        {
+          "id": 751,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 745,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 769,
+          "title": "向量索引与 Top-K 检索"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 11.8591,
+      "answer_latency_seconds": 29.8058,
+      "total_latency_seconds": 41.6649,
+      "prompt_tokens": 355,
+      "completion_tokens": 1092,
+      "total_tokens": 1447,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "向量化",
+        "计算余弦相似度",
+        "用于检索排序"
+      ],
+      "missing_points": [
+        "未提及向量归一化"
+      ],
+      "critical_errors": [],
+      "reason": "回答覆盖了主要知识点，但未提及向量归一化，可能影响理解准确性。",
+      "judge_latency_seconds": 25.5575,
+      "judge_prompt_tokens": 548,
+      "judge_completion_tokens": 94
+    },
+    {
+      "id": "direct-vector-index",
+      "query": "向量数据库为什么需要建立向量索引？",
+      "gold_keys": [
+        "vector_index"
+      ],
+      "answer_points": [
+        "近似最近邻",
+        "减少逐条扫描",
+        "速度与召回率权衡"
+      ],
+      "tags": [
+        "direct",
+        "rag"
+      ],
+      "answer": "建立向量索引的核心目的，是**避免每次查询都对全库向量逐条计算相似度，从而更快地完成 Top-K 最近邻检索**。\n\n1. **降低大规模检索成本**  \n   当知识数量达到较大规模时，应用层逐条计算余弦相似度会变慢。向量索引可以减少需要扫描和比较的向量数量，而不是每次查询都遍历全部数据。[知识#745][知识#769]\n\n2. **加速近似最近邻搜索**  \n   向量索引用于在大量向量中近似搜索最近邻。常见索引通过图结构或聚类划分向量空间，让查询优先探索更可能包含结果的区域，再返回 Top-K 候选。[知识#769]\n\n3. **在速度与召回率之间做权衡**  \n   向量索引通常不是单纯追求“越快越好”，而是需要平衡查询速度和召回率：搜索范围越大，通常召回更充分，但查询成本也更高。[知识#769]\n\n4. **结合业务条件过滤**  \n   在 Qdrant、Milvus 或 pgvector 等系统中，还可以结合 `user_id`、审核状态等元数据进行过滤，使语义检索满足数据隔离、内容审核等业务要求。[知识#745]\n\n**模型补充（非知识库）：** 如果有 \\(N\\) 条 \\(d\\) 维向量，暴力查询通常需要约 \\(O(Nd)\\) 的相似度计算量，数据规模和并发量增长后，延迟与资源成本会明显上升。多数向量索引属于近似最近邻（ANN）索引，不保证始终找到绝对精确的最近邻，同时还会带来索引存储、构建和更新开销。因此，数据量很小或必须获得精确结果时，全量扫描有时反而更简单合适。",
+      "retrieved": [
+        {
+          "id": 745,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 769,
+          "title": "向量索引与 Top-K 检索"
+        },
+        {
+          "id": 781,
+          "title": "MySQL 覆盖索引与回表"
+        },
+        {
+          "id": 751,
+          "title": "Embedding 与关键词混合检索"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 22.8315,
+      "answer_latency_seconds": 24.179,
+      "total_latency_seconds": 47.0105,
+      "prompt_tokens": 348,
+      "completion_tokens": 882,
+      "total_tokens": 1230,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "减少逐条扫描",
+        "速度与召回率权衡"
+      ],
+      "missing_points": [
+        "近似最近邻"
+      ],
+      "critical_errors": [],
+      "reason": "回答覆盖了主要要点，但未提及近似最近邻，这是一个关键点。",
+      "judge_latency_seconds": 22.7352,
+      "judge_prompt_tokens": 640,
+      "judge_completion_tokens": 86
+    },
+    {
+      "id": "paraphrase-chunk-overlap",
+      "query": "相邻文本块保留一小段重合内容有什么作用？",
+      "gold_keys": [
+        "chunk_overlap"
+      ],
+      "answer_points": [
+        "降低边界信息截断",
+        "增加索引体积",
+        "可能重复召回"
+      ],
+      "tags": [
+        "paraphrase",
+        "rag"
+      ],
+      "answer": "主要作用是**给切块边界保留上下文缓冲**，降低关键信息恰好被截断的风险。例如，结论与其前提、句子主语与后续说明被分到两块时，少量重叠能让检索到任一块时仍看到必要语境，减少内容残缺。[知识#770]\n\n但重叠并非越多越好，它会带来两个代价：\n\n- **增加索引体积**；\n- **造成重复召回**，相邻块可能因相同内容被反复检索出来。[知识#770]\n\n因此，应优先利用段落、标题等自然边界切块，并尽量保持标题与首段、问题与答案等语义单元完整；只有单个语义单元超长时，才按完整句子拆分并保留少量重叠。[知识#741][知识#770]",
+      "retrieved": [
+        {
+          "id": 770,
+          "title": "切块重叠窗口"
+        },
+        {
+          "id": 741,
+          "title": "结构感知 RAG 切块"
+        },
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 748,
+          "title": "PDF 与 DOCX 文本提取"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 20.7045,
+      "answer_latency_seconds": 23.0606,
+      "total_latency_seconds": 43.7651,
+      "prompt_tokens": 347,
+      "completion_tokens": 821,
+      "total_tokens": 1168,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "降低边界信息截断",
+        "增加索引体积",
+        "造成重复召回"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，仅少量遗漏未强调自然边界优先。",
+      "judge_latency_seconds": 21.6576,
+      "judge_prompt_tokens": 410,
+      "judge_completion_tokens": 80
+    },
+    {
+      "id": "direct-bm25",
+      "query": "BM25 为什么适合专有名词和精确字段查询？",
+      "gold_keys": [
+        "bm25"
+      ],
+      "answer_points": [
+        "词频和文档频率",
+        "擅长精确字段",
+        "不擅长同义改写"
+      ],
+      "tags": [
+        "direct",
+        "rag"
+      ],
+      "answer": "BM25 适合这类查询，核心在于它奖励的是**“字面词项命中，以及该词项的区分度”**，而不是单纯判断两段文字是否语义相近。知识库指出，BM25 根据词频、文档频率和文档长度计算相关性，擅长专有名词、错误码和精确字段，但不擅长理解同义改写。[知识#771] 相比之下，Embedding 更强于语义相似，而关键词检索在专有名词和精确字段上更稳定。[知识#751]\n\n**模型补充（非知识库）**，具体可理解为三点：\n\n1. **稀有词命中更有区分度**  \n   错误码、型号、专有名词通常只出现在少数文档中，文档频率较低，因此在 BM25 中往往获得较高的逆文档频率权重。查询 `ERR_1047` 时，真正包含该错误码的文档会得到很强的匹配信号，而“连接失败”“系统异常”等常见词不容易盖过它。\n\n2. **这类查询本来就不需要太多语义泛化**  \n   对错误码、产品型号、法规编号等查询，“字面一致”往往比“意思相近”更重要。语义检索可能召回主题相近但标识符不同的内容；BM25 则直接把查询词命中作为主要证据，更不容易发生这种语义漂移。\n\n3. **词频与长度归一化让评分相对可控**  \n   BM25 的词频收益会逐步饱和，并通过文档长度归一化减少长文档“因为词多而更容易偶然命中”的优势。因此，在标题、标签、型号等索引文本中，明确命中通常比堆叠相关词更有价值。不过，实际效果仍依赖分词器和字段配置，例如要避免把错误码或型号拆成失去辨识度的碎片。\n\n需要注意：**BM25 是相关性评分方法，不等于严格的字段等值过滤**。如果“精确字段”指 `user_id = ...`、`审核状态 = ...`，应使用字段查询或元数据过滤，再用 BM25 处理文本相关性；知识库在向量检索场景中也将 `user_id` 和审核状态作为独立的元数据过滤条件。[知识#745]\n\n如果还要兼顾同义表达和语义召回，可以混合使用向量检索与关键词检索，再用 RRF 按各结果列表的**名次**融合，而不是直接比较两种检索的原始分数。[知识#772]",
+      "retrieved": [
+        {
+          "id": 771,
+          "title": "BM25 关键词检索"
+        },
+        {
+          "id": 751,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 745,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 772,
+          "title": "RRF 混合检索融合"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 18.1334,
+      "answer_latency_seconds": 64.7639,
+      "total_latency_seconds": 82.8973,
+      "prompt_tokens": 347,
+      "completion_tokens": 2293,
+      "total_tokens": 2640,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 92,
+      "covered_points": [
+        "BM25 适合专有名词和精确字段查询",
+        "BM25 擅长专有名词、错误码和精确字段",
+        "BM25 不擅长理解同义改写"
+      ],
+      "missing_points": [
+        "未明确指出 BM25 的词频、文档频率和文档长度计算相关性"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本正确，但缺少 BM25 计算相关性的具体方式。",
+      "judge_latency_seconds": 14.8303,
+      "judge_prompt_tokens": 786,
+      "judge_completion_tokens": 130
+    },
+    {
+      "id": "direct-rrf",
+      "query": "怎样融合向量检索和关键词检索这两个排序列表？",
+      "gold_keys": [
+        "rrf"
+      ],
+      "answer_points": [
+        "Reciprocal Rank Fusion",
+        "使用名次",
+        "不直接比较原始分数"
+      ],
+      "tags": [
+        "direct",
+        "rag"
+      ],
+      "answer": "优先使用 **RRF（Reciprocal Rank Fusion，倒数排名融合）**。它不直接比较向量相似度与 BM25 等关键词分数，而是根据同一文档在不同排序列表中的**名次**融合，避免两路分数量纲和分布不一致的问题，适合合并向量检索与关键词检索结果。[知识#772]\n\n两路检索也具有互补性：向量检索擅长语义相似，关键词检索对专有名词、精确字段更稳定。[知识#751]\n\n### 具体实现\n\n**以下公式与参数建议为模型补充（非知识库）：**\n\n对每路结果分别取 Top-N，然后计算：\n\n\\[\nRRF(d)=\\sum_i \\frac{w_i}{k+rank_i(d)}\n\\]\n\n- \\(rank_i(d)\\)：文档 \\(d\\) 在第 \\(i\\) 个列表中的名次，从 1 开始；未进入该列表则不贡献分数。\n- \\(k\\)：平滑参数，常用起点是 **60**。\n- \\(w_i\\)：列表权重，等权时都为 1。\n- 最后按 RRF 分数降序排列，取最终 Top-K。\n\n```python\nfrom collections import defaultdict\n\ndef rrf_fuse(vector_hits, keyword_hits, k=60,\n             n=100, w_vector=1.0, w_keyword=1.0):\n    scores = defaultdict(float)\n\n    for hits, weight in [\n        (vector_hits, w_vector),\n        (keyword_hits, w_keyword),\n    ]:\n        for rank, hit in enumerate(hits[:n], start=1):\n            scores[hit.doc_id] += weight / (k + rank)\n\n    return sorted(scores.items(), key=lambda x: x[1], reverse=True)\n```\n\n### 工程上的几个要点\n\n1. **统一文档 ID**：两路结果必须指向同一文档或 chunk，否则无法正确累加名次。\n2. **不要直接相加原始分数**：余弦相似度和 BM25 分数不可直接比较。若一定要做分数融合，需要先归一化或校准，但通常比 RRF 更容易受分数分布变化影响。**（模型补充，非知识库）**\n3. **按查询类型调权**：专有名词、编号、精确字段较多的查询，可提高关键词列表权重；自然语言语义问题可提高向量列表权重。**（模型补充，非知识库）**\n4. **过滤尽量放在融合前**：如有用户隔离、审核状态等要求，可在两路检索时分别使用相同的元数据过滤条件，避免无权或未审核内容进入候选集；向量检索可结合 user_id 和审核状态进行过滤。[知识#745]\n5. **准备降级路径**：Embedding 不可用时，降级到标题、正文、标签和关联问题的关键词匹配。[知识#751]\n\n实践上可以先采用“**两路各取 Top-50～100，等权 RRF、k=60，再取最终 Top-K**”作为基线，然后用验证集调整候选数量、\\(k\\) 和两路权重；如果融合后精度仍不足，可以再增加独立的重排序模型。**本句参数与调优建议为模型补充（非知识库）。**",
+      "retrieved": [
+        {
+          "id": 772,
+          "title": "RRF 混合检索融合"
+        },
+        {
+          "id": 751,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 769,
+          "title": "向量索引与 Top-K 检索"
+        },
+        {
+          "id": 745,
+          "title": "向量数据库的适用场景"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 16.0419,
+      "answer_latency_seconds": 46.4865,
+      "total_latency_seconds": 62.5283,
+      "prompt_tokens": 347,
+      "completion_tokens": 1720,
+      "total_tokens": 2067,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "Reciprocal Rank Fusion",
+        "使用名次",
+        "不直接比较原始分数"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，解释清晰且无关键错误。",
+      "judge_latency_seconds": 4.7534,
+      "judge_prompt_tokens": 942,
+      "judge_completion_tokens": 79
+    },
+    {
+      "id": "direct-rag-metrics",
+      "query": "Hit@K、Recall 和 MRR 分别衡量什么？",
+      "gold_keys": [
+        "rag_metrics"
+      ],
+      "answer_points": [
+        "前 K 是否命中",
+        "相关内容覆盖比例",
+        "首个相关结果排名"
+      ],
+      "tags": [
+        "direct",
+        "evaluation"
+      ],
+      "answer": "三者分别关注检索结果的 **“有没有命中、是否查全、首个命中是否靠前”**：[知识#773]\n\n| 指标 | 衡量什么 | 主要特点 |\n|---|---|---|\n| **Hit@K** | 前 K 条结果中，是否**至少有一条**相关内容 | 只看“有没有”，不区分相关内容排在第 1 还是第 K，也不衡量是否找全 |\n| **Recall**（检索中常用 **Recall@K**） | 前 K 条找到的相关内容，占该查询**全部相关内容**的比例 | 衡量覆盖程度，即“查全率”；相关内容越多地被检出，Recall 越高 |\n| **MRR** | **第一条相关结果**的排名是否靠前 | 越靠前越好；通常不关注第二条及之后的相关结果，也不衡量查全 |\n\n**模型补充（非知识库）**：MRR 会对每个查询的首个相关结果排名取倒数，再对所有查询求平均。例如，首个相关结果分别排第 1、2、3 名时，对应倒数排名为 1、1/2、1/3。\n\n假设某查询共有 4 条相关内容，前 5 条结果中包含其中 2 条，且首个相关结果排第 2，则：\n- **Hit@5 = 1**：至少命中了一条；\n- **Recall@5 = 2/4 = 50%**：只覆盖了一半相关内容；\n- 该查询的倒数排名为 **1/2**，MRR 还需与其他查询一起求平均。\n\n简记：**Hit 看有无，Recall 看查全，MRR 看首次命中快不快。**",
+      "retrieved": [
+        {
+          "id": 773,
+          "title": "RAG 检索评价指标"
+        },
+        {
+          "id": 772,
+          "title": "RRF 混合检索融合"
+        },
+        {
+          "id": 771,
+          "title": "BM25 关键词检索"
+        },
+        {
+          "id": 751,
+          "title": "Embedding 与关键词混合检索"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 14.0802,
+      "answer_latency_seconds": 29.4279,
+      "total_latency_seconds": 43.5081,
+      "prompt_tokens": 348,
+      "completion_tokens": 1132,
+      "total_tokens": 1480,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "Hit@K",
+        "Recall@K",
+        "MRR"
+      ],
+      "missing_points": [
+        "未明确提及 nDCG"
+      ],
+      "critical_errors": [],
+      "reason": "回答正确覆盖了所有参考要点，仅少量遗漏 nDCG。",
+      "judge_latency_seconds": 19.6667,
+      "judge_prompt_tokens": 636,
+      "judge_completion_tokens": 87
+    },
+    {
+      "id": "paraphrase-citation-faithfulness",
+      "query": "模型写了知识编号，但引用内容和结论无关，这是什么问题？",
+      "gold_keys": [
+        "citation_hallucination"
+      ],
+      "answer_points": [
+        "编造或错误引用",
+        "引用必须支持结论",
+        "校验引用 ID"
+      ],
+      "tags": [
+        "paraphrase",
+        "rag",
+        "safety"
+      ],
+      "answer": "这是**引用忠实性不足**，也可理解为“有引用、无依据”的问题：知识编号本身不能证明回答可靠。\n\n具体分两类：\n\n1. **编号幻觉**：模型编造了不存在的编号，或引用了并非本次召回的知识 ID。\n2. **语义不支持**：编号和知识内容都真实存在，但引用内容无法推出对应结论，属于“引用与结论脱节”。[知识#774]\n\n因此需要同时做两层校验：**限制只能引用本次召回 ID，并检查引用确实存在；再逐条校验引用内容是否在语义上支持对应结论**。校验不通过时，应删除引用、修正结论，或明确说明知识不足，而不是保留编号制造“有据可查”的假象。[知识#774]",
+      "retrieved": [
+        {
+          "id": 774,
+          "title": "引用编号与回答忠实性"
+        },
+        {
+          "id": 756,
+          "title": "知识草稿批量审核"
+        },
+        {
+          "id": 750,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 753,
+          "title": "错题本记录与评分"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 11.843,
+      "answer_latency_seconds": 13.1369,
+      "total_latency_seconds": 24.9799,
+      "prompt_tokens": 326,
+      "completion_tokens": 473,
+      "total_tokens": 799,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "引用必须支持结论",
+        "校验引用 ID"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确指出了问题，并强调了引用忠实性和校验的重要性，但未完全符合参考知识中的具体分类。",
+      "judge_latency_seconds": 4.7094,
+      "judge_prompt_tokens": 400,
+      "judge_completion_tokens": 77
+    },
+    {
+      "id": "direct-lost-in-middle",
+      "query": "超长上下文中间位置的信息为什么容易被模型忽略？",
+      "gold_keys": [
+        "lost_in_middle"
+      ],
+      "answer_points": [
+        "中间信息衰减",
+        "优先召回高相关内容",
+        "控制上下文长度"
+      ],
+      "tags": [
+        "direct",
+        "rag"
+      ],
+      "answer": "这通常被称为长上下文的**“中间迷失”**现象。知识库明确指出的核心现象是：模型对超长上下文的开头和结尾通常更敏感，中间信息更容易被忽略；因此，**“已经放进上下文”不等于“会被模型稳定利用”**。[知识#775]\n\n**模型补充（非知识库）**：其成因通常不是单一的，也不能理解为模型在技术上“看不到”中间内容，而是多种因素共同造成的概率性退化：\n\n- **首尾位置更容易形成任务锚点**：开头常包含系统指令、角色和任务框架；结尾通常是最新消息或用户问题，离当前生成过程更近。中间内容则可能与大量上下文竞争，难以成为组织回答的主要依据。\n- **关键证据被稀释和干扰**：上下文越长，无关、重复或语义相似的内容越多。如果中间证据与问题缺少清晰的词汇联系、标题或结构标记，模型就可能检索到相关内容，却没有在推理中充分使用它。\n- **注意力不等于可靠记忆**：模型并不是把整段上下文逐项存入一个可精确查询的数据库，而是在生成过程中动态利用信息。因此，即使某个事实位于模型支持的上下文长度内，也不保证每次都会被准确回忆和采用。\n- **工程处理可能进一步损失信息**：如果长文本还经过分块、检索、摘要或截断，中间内容可能只以不完整证据的形式进入最终提示词，进一步降低可用性。\n\n所以，这不是“中间位置必然失效”，其严重程度会随模型、任务、文本长度、内容相关性和提示结构而变化。\n\n工程上应优先召回**少量高相关内容**，把关键指令放在稳定位置，避免无差别塞满上下文。[知识#775] 同时可分配系统指令、历史摘要、最近消息、检索知识和用户问题的 Token 预算，并为输出预留空间。[知识#778] 长对话可保留最近消息、压缩早期历史；[知识#749] 在 Agent 场景中，则可将原始长文作为独立数据源，只向规划模型传操作指令和 `source_message_id`，减少上下文膨胀及指令混淆。[知识#754]",
+      "retrieved": [
+        {
+          "id": 775,
+          "title": "长上下文中间信息衰减"
+        },
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 749,
+          "title": "长对话上下文压缩"
+        },
+        {
+          "id": 778,
+          "title": "上下文 Token 预算"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 13.0386,
+      "answer_latency_seconds": 43.4541,
+      "total_latency_seconds": 56.4927,
+      "prompt_tokens": 336,
+      "completion_tokens": 1438,
+      "total_tokens": 1774,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 92,
+      "covered_points": [
+        "中间信息衰减",
+        "优先召回高相关内容",
+        "控制上下文长度"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，解释了中间信息被忽略的原因，且没有关键错误。",
+      "judge_latency_seconds": 11.7651,
+      "judge_prompt_tokens": 714,
+      "judge_completion_tokens": 84
+    },
+    {
+      "id": "direct-structured-json",
+      "query": "模型返回 JSON 后为什么不能直接用于业务操作？",
+      "gold_keys": [
+        "structured_json"
+      ],
+      "answer_points": [
+        "明确字段和类型",
+        "代码解析校验",
+        "失败时修复或降级"
+      ],
+      "tags": [
+        "direct",
+        "agent"
+      ],
+      "answer": "核心原因是：**模型返回 JSON，只说明它生成了一段“看起来像结构化数据”的文本，不代表内容正确、完整、安全，更不代表已经获得业务执行授权。**\n\n具体有三层问题：\n\n1. **格式不一定可靠**  \n   JSON 可能无法解析，也可能存在字段缺失、类型错误、超长等问题。因此应预先明确字段、类型和最大长度，由代码完成解析与校验，不能直接信任模型文本；解析失败时进行一次修复，或进入安全降级。[知识#776]\n\n2. **通过 Schema 校验，也不等于可以执行**  \n   即使使用 Function Calling，模型做的也只是“选择工具并生成符合 Schema 的参数”，真正的参数校验和执行仍由代码负责，模型不能直接获得数据库执行权。[知识#779]  \n   在接口边界，可以用 Pydantic 校验类型、必填项和约束，并定义响应结构；FastAPI 在类型转换或校验失败时返回统一的 422 错误。[知识#762] 但这解决的是**结构校验**，不是完整的业务授权。\n\n3. **内容可能受到不可信输入影响**  \n   如果长文档、用户输入等内容直接进入规划上下文，其中的文本可能被误当成 Agent 指令。将原始文档保存为独立数据源，只向规划模型提供操作指令和 `source_message_id`，可以降低这种风险并减少上下文膨胀。[知识#754]\n\n因此，合理链路应是：\n\n**模型输出 → 代码解析 → Schema 校验 → 业务与权限校验 → 后端受控执行 → 记录结果；失败则修复一次或安全降级。**\n\n**模型补充（非知识库）：** Schema 通过只能证明“格式合格”，不能证明数据符合真实业务状态，例如余额是否充足、订单是否仍存在、操作者是否有权限。真正执行前还应按操作风险补充鉴权、业务规则校验、参数白名单、幂等与事务控制；删除、转账等高风险操作可增加人工确认。数据库访问应由后端使用受控接口或参数化查询完成，而不是直接执行模型生成的 SQL 或指令。",
+      "retrieved": [
+        {
+          "id": 776,
+          "title": "结构化输出与 JSON 校验"
+        },
+        {
+          "id": 762,
+          "title": "Pydantic 请求响应校验"
+        },
+        {
+          "id": 779,
+          "title": "Function Calling 与结构化工具调用"
+        },
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 11.2686,
+      "answer_latency_seconds": 24.9966,
+      "total_latency_seconds": 36.2652,
+      "prompt_tokens": 351,
+      "completion_tokens": 904,
+      "total_tokens": 1255,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "模型返回 JSON 的可靠性问题",
+        "解析与校验的重要性",
+        "业务执行授权的问题"
+      ],
+      "missing_points": [
+        "未提及具体业务场景对 JSON 格式和内容的特殊要求"
+      ],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了主要问题，但未提及具体业务场景的特殊要求。",
+      "judge_latency_seconds": 28.059,
+      "judge_prompt_tokens": 707,
+      "judge_completion_tokens": 104
+    },
+    {
+      "id": "direct-temperature",
+      "query": "temperature 参数怎样影响模型输出稳定性？",
+      "gold_keys": [
+        "temperature"
+      ],
+      "answer_points": [
+        "低温度稳定",
+        "高温度多样",
+        "分类和 JSON 使用低温度"
+      ],
+      "tags": [
+        "direct",
+        "llm"
+      ],
+      "answer": "**temperature 主要控制采样的随机性，从而影响输出的可重复性、格式稳定性和事实稳定性。**[知识#777]\n\n- **较低 temperature**：输出更集中、更稳定，多次调用通常更接近，适合**分类、信息抽取、JSON 等结构化输出**。\n- **较高 temperature**：输出更多样，适合需要变化的生成场景，但更容易**偏离指定格式、遗漏字段或产生事实漂移**。\n- **稳定性不等于正确性**：低温只能减少随机波动，不能保证内容一定正确，也不能替代输出校验。\n\n对于 JSON 输出，即使使用低温，也应明确**字段、类型和最大长度**，并由代码解析和校验，不能直接信任模型文本；解析失败时，可安排**一次修复或安全降级**。[知识#776]\n\n**实践建议：**\n- 分类、抽取、工具参数或 JSON 生成：优先使用低温，并配合严格 Schema、解析校验和失败降级。\n- 创意写作、头脑风暴：可以适当提高温度，但要接受结果波动增大；若同时有格式要求，仍需保留程序校验。\n- 评估稳定性时，建议用同一批输入重复调用，分别观察**语义一致性、格式通过率和事实错误率**，而不是只看单次结果。\n\n**模型补充（非知识库）**：从机制上看，temperature 会调整 token 概率分布的集中程度：低温让高概率 token 更占优势，高温则让低概率 token 也更容易被采中。即使 temperature 设为 0，也不必然保证跨版本、跨部署环境逐字完全一致；它通常还与 top_p 等采样设置共同影响结果。",
+      "retrieved": [
+        {
+          "id": 777,
+          "title": "模型 temperature 参数"
+        },
+        {
+          "id": 776,
+          "title": "结构化输出与 JSON 校验"
+        },
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 17.736,
+      "answer_latency_seconds": 18.6574,
+      "total_latency_seconds": 36.3934,
+      "prompt_tokens": 337,
+      "completion_tokens": 678,
+      "total_tokens": 1015,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 92,
+      "covered_points": [
+        "温度控制采样的随机性",
+        "低温度稳定",
+        "高温度多样",
+        "稳定性不等于正确性"
+      ],
+      "missing_points": [
+        "未提及分类和 JSON 使用低温度"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本正确，覆盖了主要知识点，但缺少参考要点中的分类和 JSON 使用低温度。",
+      "judge_latency_seconds": 5.6421,
+      "judge_prompt_tokens": 587,
+      "judge_completion_tokens": 106
+    },
+    {
+      "id": "direct-token-budget",
+      "query": "上下文长度有限时，系统指令、历史和检索内容应该怎样分配？",
+      "gold_keys": [
+        "token_budget"
+      ],
+      "answer_points": [
+        "分配预算",
+        "优先高相关证据",
+        "预留输出 Token"
+      ],
+      "tags": [
+        "direct",
+        "rag",
+        "token"
+      ],
+      "answer": "不要三者平均分配，建议按 **“必需项优先、证据求精、历史压缩、长文隔离”** 处理：\n\n1. **先锁定必需空间**  \n   从总窗口中先扣除最终回答所需的输出 Token，再保留关键系统指令和当前用户问题。关键指令应放在稳定位置，不要随历史滚动或埋在大段内容中间。[知识#778][知识#775]\n\n2. **检索内容：少量、高相关、限长**  \n   剩余预算优先给高相关证据，而不是追求检索数量；限制单条知识长度，删除重复、低相关和冗余背景。重要证据尽量不要淹没在超长上下文的中间位置。[知识#778][知识#775]\n\n3. **历史：最近原文 + 早期摘要**  \n   保留最近若干条消息，以维持当前对话连贯；更早内容压缩成摘要，重点保留已确认事实、用户偏好和未解决问题，不必一直携带全部旧原文。[知识#749]\n\n4. **长文档不要直接挤占主上下文**  \n   原始文档保存为独立数据源，规划模型只接收操作指令和 `source_message_id`，需要时再提取相关内容。这既能减少上下文膨胀，也能降低文档内容被误当成 Agent 指令的风险。[知识#754]\n\n**空间不足时，可按此顺序收缩：**  \n低相关或重复检索内容 → 冗余背景 → 已由摘要覆盖的旧历史原文 → 非必要的长文档片段。尽量不要牺牲关键系统指令、当前问题和输出预留。\n\n一句话概括：**系统指令求稳，检索内容求精，历史记录求压缩，长文本求隔离，并始终给回答输出留空间。**",
+      "retrieved": [
+        {
+          "id": 778,
+          "title": "上下文 Token 预算"
+        },
+        {
+          "id": 775,
+          "title": "长上下文中间信息衰减"
+        },
+        {
+          "id": 749,
+          "title": "长对话上下文压缩"
+        },
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 15.6128,
+      "answer_latency_seconds": 51.2793,
+      "total_latency_seconds": 66.8921,
+      "prompt_tokens": 340,
+      "completion_tokens": 1885,
+      "total_tokens": 2225,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "必需空间锁定",
+        "检索内容优先高相关、限长",
+        "历史记录压缩",
+        "长文档隔离",
+        "始终预留输出空间"
+      ],
+      "missing_points": [
+        "未明确提及优先保留高相关证据"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本覆盖了参考要点，但未明确提及优先保留高相关证据。",
+      "judge_latency_seconds": 6.4578,
+      "judge_prompt_tokens": 615,
+      "judge_completion_tokens": 109
+    },
+    {
+      "id": "direct-function-calling",
+      "query": "模型选择工具并生成参数后，为什么仍需代码校验和执行？",
+      "gold_keys": [
+        "function_calling"
+      ],
+      "answer_points": [
+        "模型只生成调用",
+        "代码校验 Schema",
+        "模型不能直接获得数据库权限"
+      ],
+      "tags": [
+        "direct",
+        "agent"
+      ],
+      "answer": "核心原因是：**模型生成的只是“调用建议”，不是可信的执行指令**。Function Calling 的分工本来就是：模型选择工具、生成符合 Schema 的参数，代码负责校验和真正执行；无论原生工具协议还是自定义 JSON，模型都不能直接获得数据库执行权 [知识#779]。\n\n具体有三点：\n\n1. **模型文本不可直接信任**  \n   即使要求输出 JSON，也可能解析失败，或字段、类型、长度不符合约束。因此要明确字段、类型和最大长度，由代码解析和校验；解析失败时做一次修复或安全降级，而不是直接执行 [知识#776]。\n\n2. **“符合 Schema”不等于稳定正确**  \n   temperature 只影响采样随机性：低温更稳定，适合分类、抽取和 JSON 输出；高温更容易偏离格式或产生事实漂移 [知识#777]。但低温只是降低风险，并不能把模型输出变成可靠指令。\n\n3. **执行权必须留在代码边界内**  \n   在接口边界可用 Pydantic 校验请求字段的类型、必填项和约束，并定义响应结构；类型转换或校验失败时，FastAPI 会返回统一的 422 错误 [知识#762]。通过这层校验后，才由代码完成真正执行 [知识#779]。\n\n**模型补充（非知识库）**：Schema 通常只能约束“形状”，不能保证业务语义安全。例如参数类型都合法，但可能是过宽的删除条件、不存在的资源 ID、被提示注入诱导出的越权操作。因此工程上还应把校验分成几层：JSON 解析 → Pydantic 结构校验 → 业务与权限校验（工具白名单、参数范围、读写权限、危险操作二次确认）→ 受控执行（超时、重试、事务、审计日志）。修复重试也应限制次数，避免“模型一直改、系统一直试”。\n\n一句话概括：**模型负责提议，代码负责判断提议是否合法、安全，并控制副作用；校验是把不可信生成文本变成可执行命令的必要关卡。**",
+      "retrieved": [
+        {
+          "id": 779,
+          "title": "Function Calling 与结构化工具调用"
+        },
+        {
+          "id": 776,
+          "title": "结构化输出与 JSON 校验"
+        },
+        {
+          "id": 762,
+          "title": "Pydantic 请求响应校验"
+        },
+        {
+          "id": 777,
+          "title": "模型 temperature 参数"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 13.4709,
+      "answer_latency_seconds": 34.2921,
+      "total_latency_seconds": 47.763,
+      "prompt_tokens": 350,
+      "completion_tokens": 1509,
+      "total_tokens": 1859,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "模型生成的只是调用建议",
+        "模型文本不可直接信任",
+        "符合 Schema 不等于稳定正确",
+        "执行权必须留在代码边界内"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，解释清晰，仅有一处简化，但不影响核心结论。",
+      "judge_latency_seconds": 17.3153,
+      "judge_prompt_tokens": 704,
+      "judge_completion_tokens": 100
+    },
+    {
+      "id": "direct-btree",
+      "query": "MySQL InnoDB 为什么使用 B+ 树组织索引？",
+      "gold_keys": [
+        "mysql_btree"
+      ],
+      "answer_points": [
+        "非叶子节点保存键和指针",
+        "叶子节点保存数据或主键",
+        "适合范围查询"
+      ],
+      "tags": [
+        "direct",
+        "mysql"
+      ],
+      "answer": "核心原因不是 B+ 树“理论上查找最快”，而是它非常适合 **以页为单位访问、磁盘 I/O 成本较高，同时范围查询又很常见** 的数据库场景。\n\nInnoDB 的 B+ 树中，非叶子节点只保存键和指针；叶子节点保存数据或主键，并形成链表。因此树高较低，也有利于范围查询和按页顺序访问。[知识#780]\n\n**模型补充（非知识库）：**\n\n1. **非叶子节点不存整行，扇出更大，树更矮**  \n   一个索引页可以容纳更多“键 + 子节点指针”，从而用更少的层级索引同样多的数据。查找时需要访问的页数更少，可能产生的磁盘 I/O 也更少；较上层节点还通常能被 Buffer Pool 缓存。\n\n2. **数据统一放在叶子节点，点查路径稳定**  \n   聚簇索引的叶子节点保存整行数据；二级索引的叶子节点保存主键值。通过二级索引查到主键后，可能还需要访问聚簇索引，即“回表”。如果查询列都已包含在二级索引中，则可以作为覆盖索引直接返回结果，减少回表和随机 I/O。[知识#781]\n\n3. **叶子节点有序且相互链接，适合范围扫描**  \n   例如 `BETWEEN`、`>`、`<` 等查询，可以先定位范围起点，再沿叶子节点继续扫描，而不必反复从根节点查找。索引本身有序，也可能帮助部分 `ORDER BY`、`GROUP BY` 操作。  \n   但叶子链表保证的是**逻辑上的有序遍历**，不代表叶子页在磁盘上一定物理连续；范围很大或需要大量回表时，仍可能产生较多随机 I/O。\n\n4. **与其他结构相比更均衡**\n\n   | 结构 | 主要不足或特点 |\n   |---|---|\n   | 二叉树、红黑树 | 树通常更高，节点较小，不适合以数据库页为单位组织大量磁盘数据 |\n   | B 树 | 非叶子节点也可能保存数据，降低索引页可容纳的键数量；范围遍历也不如叶子链表直接 |\n   | 哈希索引 | 等值查找有优势，但天然不支持有序范围扫描、前缀匹配和排序 |\n\n因此，B+ 树是在 **点查、范围查询、顺序访问、页 I/O 和索引维护成本** 之间的综合选择。它也有代价，例如插入和更新可能引起页分裂、合并及空间碎片，并非在所有写入密集型场景下都绝对最优。",
+      "retrieved": [
+        {
+          "id": 780,
+          "title": "MySQL InnoDB B+ 树索引"
+        },
+        {
+          "id": 781,
+          "title": "MySQL 覆盖索引与回表"
+        },
+        {
+          "id": 739,
+          "title": "MySQL MVCC 如何实现一致性读"
+        },
+        {
+          "id": 786,
+          "title": "MySQL EXPLAIN 执行计划"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 11.3892,
+      "answer_latency_seconds": 56.6616,
+      "total_latency_seconds": 68.0508,
+      "prompt_tokens": 366,
+      "completion_tokens": 1908,
+      "total_tokens": 2274,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 92,
+      "covered_points": [
+        "非叶子节点保存键和指针",
+        "叶子节点保存数据或主键",
+        "适合范围查询"
+      ],
+      "missing_points": [
+        "未明确指出B+树适合以页为单位访问、磁盘I/O成本较高"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本正确，但未明确指出B+树适合以页为单位访问、磁盘I/O成本较高的特点。",
+      "judge_latency_seconds": 6.0374,
+      "judge_prompt_tokens": 829,
+      "judge_completion_tokens": 120
+    },
+    {
+      "id": "direct-covering-index",
+      "query": "覆盖索引为什么可以避免回表？",
+      "gold_keys": [
+        "covering_index"
+      ],
+      "answer_points": [
+        "索引包含所需列",
+        "无需访问聚簇索引",
+        "减少随机 I/O"
+      ],
+      "tags": [
+        "direct",
+        "mysql"
+      ],
+      "answer": "核心原因是：**需要的数据已经在二级索引的叶子记录里了，自然不必再按主键去聚簇索引找整行。**\n\n### 1. 不回表时，数据从哪里来\n\nInnoDB 用 B+ 树组织索引，叶子节点保存数据或主键 [知识#780]。通常可以理解为：\n\n- **聚簇索引（主键索引）**：叶子节点保存完整行数据。\n- **二级索引**：叶子节点保存索引键和对应的主键值，而不是完整行。\n\n所以普通二级索引查询若还需要其他列，就要走两步：\n\n1. 在二级索引中找到匹配记录，拿到主键；\n2. 再拿主键查一次聚簇索引，取出完整行或缺失列。\n\n第 2 步就是**回表**。\n\n### 2. 覆盖索引为什么省掉第 2 步\n\n如果查询需要的列都包含在二级索引中，数据库可以直接从索引返回结果，不访问聚簇索引，这就是覆盖索引 [知识#781]。这里的“需要”不只是 `SELECT` 的返回列，也包括查询过程中要读取的条件列等；主键值本身也已在二级索引叶子记录中。\n\n例如有二级索引 `idx_name_age(name, age)`：\n\n```sql\nSELECT id, age\nFROM user\nWHERE name = 'Tom';\n```\n\n二级索引叶子记录逻辑上已包含 `(name, age, id)`：用 `name` 找到记录后，`age`、`id` 也能直接取出，因此没有必要回表。\n\n而如果改成：\n\n```sql\nSELECT city\nFROM user\nWHERE name = 'Tom';\n```\n\n`city` 不在这条索引记录里，通常仍需按主键回表取数。\n\n### 3. 为什么这会更快\n\n回表意味着多访问一次聚簇索引；当二级索引命中很多行、这些行又比较分散时，逐行回表容易带来额外随机 I/O。减少回表可以降低随机 I/O [知识#781]，这就是覆盖索引的主要收益，而不只是“少查一棵树”这么简单。\n\n### 4. 实践上的两个点\n\n- 可以用 `EXPLAIN` 检查实际选择的索引和额外操作，重点观察 `type`、`key`、`rows`、`filtered`、`Extra` [知识#786]。\n- 若想把高频查询涉及的列加入联合索引以形成覆盖，同时还要让条件有效利用该索引，就需考虑最左前缀原则；范围查询会限制后续索引列的使用 [知识#740]。\n\n**模型补充（非知识库）：** `EXPLAIN` 的 `Extra` 出现 `Using index`，通常表示该查询使用了覆盖索引；覆盖索引不是一种单独的索引类型，而是“某个查询能被现有索引完全满足”的效果。因此 `SELECT *` 往往很容易破坏覆盖。另外，二级索引记录通常比完整行更窄，同样数据量下可能读取更少索引页，这也是覆盖查询常见的额外收益。",
+      "retrieved": [
+        {
+          "id": 781,
+          "title": "MySQL 覆盖索引与回表"
+        },
+        {
+          "id": 786,
+          "title": "MySQL EXPLAIN 执行计划"
+        },
+        {
+          "id": 740,
+          "title": "联合索引的最左前缀原则"
+        },
+        {
+          "id": 780,
+          "title": "MySQL InnoDB B+ 树索引"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 18.248,
+      "answer_latency_seconds": 48.6025,
+      "total_latency_seconds": 66.8505,
+      "prompt_tokens": 352,
+      "completion_tokens": 2133,
+      "total_tokens": 2485,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "覆盖索引的定义",
+        "二级索引包含所需列",
+        "避免回表的原因",
+        "减少随机 I/O"
+      ],
+      "missing_points": [
+        "未明确指出覆盖索引的类型"
+      ],
+      "critical_errors": [],
+      "reason": "回答准确覆盖索引避免回表的原因，但未明确指出覆盖索引的类型。",
+      "judge_latency_seconds": 38.2705,
+      "judge_prompt_tokens": 928,
+      "judge_completion_tokens": 107
+    },
+    {
+      "id": "direct-acid",
+      "query": "数据库事务的 ACID 四个特性是什么？",
+      "gold_keys": [
+        "acid"
+      ],
+      "answer_points": [
+        "原子性",
+        "一致性",
+        "隔离性",
+        "持久性"
+      ],
+      "tags": [
+        "direct",
+        "database"
+      ],
+      "answer": "ACID 分别表示**原子性、一致性、隔离性和持久性**。[知识#782]\n\n- **原子性（Atomicity）**：事务是一个整体，要么全部成功，要么全部撤销，不能只执行一部分。提交用 `commit`；发生异常时应通过 `rollback` 回滚，避免部分写入。[知识#782][知识#764]\n- **一致性（Consistency）**：**模型补充（非知识库）**：事务执行前后，数据库都应处于满足约束和业务规则的有效状态，例如唯一性、外键、余额不为负等规则不被破坏。\n- **隔离性（Isolation）**：并发事务相互隔离，避免不恰当的相互影响；具体隔离程度取决于隔离级别，不同级别可能出现脏读、不可重复读或幻读等问题。[知识#782][知识#783]\n- **持久性（Durability）**：事务一旦提交，其修改就应永久保留，即使之后发生故障也不能丢失。实现上，`redo log` 可用于崩溃恢复和持久性保障。[知识#782][知识#764][知识#785]\n\n简单记忆：**要么全做、要么全不做；状态始终合法；并发互不干扰；提交之后不丢失。**",
+      "retrieved": [
+        {
+          "id": 782,
+          "title": "数据库事务 ACID"
+        },
+        {
+          "id": 764,
+          "title": "数据库事务提交与回滚"
+        },
+        {
+          "id": 783,
+          "title": "事务隔离级别"
+        },
+        {
+          "id": 785,
+          "title": "redo、undo 与 binlog"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 15.7084,
+      "answer_latency_seconds": 27.4442,
+      "total_latency_seconds": 43.1526,
+      "prompt_tokens": 356,
+      "completion_tokens": 1091,
+      "total_tokens": 1447,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "原子性",
+        "一致性",
+        "隔离性",
+        "持久性"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答正确覆盖了所有参考要点，仅有少量补充说明，不影响整体正确性。",
+      "judge_latency_seconds": 26.9025,
+      "judge_prompt_tokens": 505,
+      "judge_completion_tokens": 73
+    },
+    {
+      "id": "direct-isolation-levels",
+      "query": "四种事务隔离级别分别避免或允许哪些并发异常？",
+      "gold_keys": [
+        "isolation_levels"
+      ],
+      "answer_points": [
+        "脏读",
+        "不可重复读",
+        "幻读",
+        "串行化并发最低"
+      ],
+      "tags": [
+        "direct",
+        "mysql",
+        "database"
+      ],
+      "answer": "知识库概括了四级隔离的核心差异：读未提交可能脏读；读已提交避免脏读但可能不可重复读；可重复读保证同一事务多次读取一致，但不同实现仍可能产生幻读；串行化隔离最强、并发最低。[知识#783]\n\n**模型补充（非知识库）**：按 SQL 标准通常比较三类读异常——\n\n- **脏读**：读到其他事务**尚未提交**的修改，之后对方可能回滚。\n- **不可重复读**：同一事务内再次读取同一数据，值因其他事务已提交的修改而不同。\n- **幻读**：同一事务内按相同条件再次查询，结果集的**行数或行集合**发生变化，典型原因是其他事务提交了插入。\n\n| 隔离级别 | 脏读 | 不可重复读 | 幻读 |\n|---|---|---|---|\n| **读未提交**（Read Uncommitted） | 允许 | 允许 | 允许 |\n| **读已提交**（Read Committed） | 避免 | 允许 | 允许 |\n| **可重复读**（Repeatable Read） | 避免 | 避免 | 标准语义下仍可能允许；具体数据库实现可能更强 |\n| **串行化**（Serializable） | 避免 | 避免 | 避免 |\n\n需要注意，“可重复读”并不等于所有数据库中都绝对无幻读。例如 InnoDB 会结合 MVCC、间隙锁/临键锁等机制进一步处理幻读，但具体保证还取决于普通快照读、加锁当前读等使用方式。串行化虽然能避免上述三类异常，却通常带来更多锁等待、冲突或序列化失败，因此并发能力最低。[知识#783]",
+      "retrieved": [
+        {
+          "id": 783,
+          "title": "事务隔离级别"
+        },
+        {
+          "id": 782,
+          "title": "数据库事务 ACID"
+        },
+        {
+          "id": 764,
+          "title": "数据库事务提交与回滚"
+        },
+        {
+          "id": 750,
+          "title": "知识库用户隔离"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 13.6118,
+      "answer_latency_seconds": 36.9012,
+      "total_latency_seconds": 50.513,
+      "prompt_tokens": 342,
+      "completion_tokens": 1450,
+      "total_tokens": 1792,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 92,
+      "covered_points": [
+        "四种事务隔离级别",
+        "脏读",
+        "不可重复读",
+        "幻读",
+        "串行化并发最低"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了所有参考要点，仅细微遗漏'可重复读'在某些数据库中仍可能产生幻读，但不影响整体正确性。",
+      "judge_latency_seconds": 45.4423,
+      "judge_prompt_tokens": 638,
+      "judge_completion_tokens": 106
+    },
+    {
+      "id": "direct-gap-lock",
+      "query": "MySQL 可重复读隔离级别中的间隙锁用来防止什么？",
+      "gold_keys": [
+        "gap_lock"
+      ],
+      "answer_points": [
+        "锁定索引间隙",
+        "阻止范围插入",
+        "next-key lock"
+      ],
+      "tags": [
+        "direct",
+        "mysql"
+      ],
+      "answer": "主要用于防止**幻读**，更具体地说，是防止其他事务向已锁定的索引间隙中**插入新记录**，避免同一事务再次按相同范围进行加锁读取时，出现符合条件的“幻影行”。间隙锁常与记录锁组成 **next-key lock**，用于减少可重复读隔离级别下的幻读。[知识#784]\n\n需要区分的是：普通 `SELECT` 属于快照读，其一致性主要由 MVCC 和 Read View 保证，通常不依赖间隙锁。[知识#739]",
+      "retrieved": [
+        {
+          "id": 784,
+          "title": "MySQL 间隙锁与幻读"
+        },
+        {
+          "id": 783,
+          "title": "事务隔离级别"
+        },
+        {
+          "id": 739,
+          "title": "MySQL MVCC 如何实现一致性读"
+        },
+        {
+          "id": 767,
+          "title": "接口幂等与重复请求"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 11.0773,
+      "answer_latency_seconds": 16.0352,
+      "total_latency_seconds": 27.1125,
+      "prompt_tokens": 357,
+      "completion_tokens": 675,
+      "total_tokens": 1032,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "防止幻读",
+        "防止插入新记录",
+        "next-key lock"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答正确覆盖了主要要点，但'普通 SELECT 属于快照读'与问题无关，可忽略。",
+      "judge_latency_seconds": 8.2522,
+      "judge_prompt_tokens": 342,
+      "judge_completion_tokens": 81
+    },
+    {
+      "id": "direct-mysql-logs",
+      "query": "redo log、undo log 和 binlog 各自负责什么？",
+      "gold_keys": [
+        "redo_undo_binlog"
+      ],
+      "answer_points": [
+        "崩溃恢复",
+        "回滚和 MVCC",
+        "复制和数据恢复"
+      ],
+      "tags": [
+        "direct",
+        "mysql"
+      ],
+      "answer": "核心分工是：**redo log 管崩溃恢复，undo log 管回滚和历史版本，binlog 管复制与逻辑恢复。**[知识#785]\n\n| 日志 | 主要职责 | 典型作用 |\n|---|---|---|\n| **redo log** | 崩溃恢复、支撑持久性 | 数据库异常重启后重做必要修改，避免已提交事务因数据页尚未完全落盘而丢失，对应 ACID 中的持久性。[知识#785][知识#782] |\n| **undo log** | 保存修改前的旧版本，支持回滚和 MVCC | `ROLLBACK` 时撤销未提交修改；一致性读需要时，也可以利用旧版本构造历史数据。[知识#785][知识#764] |\n| **binlog** | 记录数据库的逻辑变更 | 用于主从复制，以及结合备份进行数据恢复。[知识#785] |\n\n一句话记忆：\n\n- **怕已提交的数据崩溃后丢失 → redo log**\n- **要撤销事务或读取旧版本 → undo log**\n- **要把变更复制到其他实例或用于恢复 → binlog**\n\n注意，**binlog 不能代替 undo log 回滚事务，也不能代替 redo log 完成存储引擎的崩溃恢复**。\n\n**模型补充（非知识库）**：以 MySQL/InnoDB 为例，redo log、undo log 通常属于 InnoDB 存储引擎层，binlog 属于 MySQL Server 层。redo log 采用 WAL（预写日志）思路，偏向记录数据页修改；binlog 则有 statement、row、mixed 等格式。事务提交时，通常通过“redo prepare → 写 binlog → redo commit”的内部两阶段提交协调二者，避免崩溃后引擎状态与 binlog 不一致。使用 binlog 做时间点恢复时，一般还需要一份全量备份作为恢复起点。",
+      "retrieved": [
+        {
+          "id": 785,
+          "title": "redo、undo 与 binlog"
+        },
+        {
+          "id": 764,
+          "title": "数据库事务提交与回滚"
+        },
+        {
+          "id": 782,
+          "title": "数据库事务 ACID"
+        },
+        {
+          "id": 783,
+          "title": "事务隔离级别"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 22.5538,
+      "answer_latency_seconds": 73.0517,
+      "total_latency_seconds": 95.6055,
+      "prompt_tokens": 360,
+      "completion_tokens": 2768,
+      "total_tokens": 3128,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "崩溃恢复",
+        "回滚和 MVCC",
+        "复制和数据恢复"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了所有参考要点，且补充了关于不同日志的分工和相互关系，仅有一处补充信息未在参考要点中明确指出，但不影响核心结论。",
+      "judge_latency_seconds": 6.3763,
+      "judge_prompt_tokens": 659,
+      "judge_completion_tokens": 96
+    },
+    {
+      "id": "direct-explain",
+      "query": "查看 MySQL EXPLAIN 时应该重点观察哪些字段？",
+      "gold_keys": [
+        "explain"
+      ],
+      "answer_points": [
+        "type",
+        "key",
+        "rows",
+        "Extra"
+      ],
+      "tags": [
+        "direct",
+        "mysql"
+      ],
+      "answer": "查看 `EXPLAIN` 时，优先关注 **type、key、rows、filtered、Extra**，分别判断访问方式、实际索引、扫描规模、过滤效率和额外操作，重点排查全表扫描、临时表及 filesort。[知识#786]\n\n| 字段 | 重点观察 |\n|---|---|\n| **type** | 访问类型。判断是否发生全表扫描，以及索引访问是否足够精确。 |\n| **key** | 实际使用的索引。确认是否符合查询条件、连接条件及排序/分组的设计预期。 |\n| **rows** | 优化器预计需要扫描的行数。通常越大越值得关注，但要与 `type` 结合判断。 |\n| **filtered** | 扫描后经过条件过滤保留的比例。扫描很多、最终保留很少，通常意味着存在大量无效扫描。 |\n| **Extra** | 额外操作。重点检查临时表、`filesort`，以及是否可以利用覆盖索引。若查询所需列都在二级索引中，可直接从索引返回，减少回表和随机 I/O。[知识#781] |\n\n不要只以“`key` 不为空”判断 SQL 已经优化好：即使使用了索引，如果 `rows` 很大，或者 `Extra` 仍包含临时表、额外排序，查询依然可能较慢。\n\n**模型补充（非知识库）**：\n\n- `type` 常见值可简化为：`const / eq_ref → ref → range → index → ALL`。其中 `ALL` 通常表示全表扫描；`index` 也可能扫描整个索引，不等于只访问少量索引项。\n- `Extra` 常见值：\n  - `Using temporary`：使用临时表，常见于部分 `GROUP BY`、`DISTINCT` 场景。\n  - `Using filesort`：需要额外排序，**不一定代表使用磁盘排序**。\n  - `Using index`：通常表示覆盖索引扫描，可减少回表。\n  - `Using where`：还存在额外的条件过滤，需要结合扫描行数判断过滤成本。\n- `rows` 是估算值，可能因统计信息不准而失真；`filtered` 是百分比，可用 `rows × filtered / 100` 粗略估算过滤后的行数。\n- 还可辅助查看 `possible_keys`（候选索引）、`key_len`（使用的索引长度）和 `ref`（索引比较对象）。最终仍应结合真实数据量、慢查询日志或实际执行耗时验证，而不是机械追求某个 `type` 值。",
+      "retrieved": [
+        {
+          "id": 786,
+          "title": "MySQL EXPLAIN 执行计划"
+        },
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 781,
+          "title": "MySQL 覆盖索引与回表"
+        },
+        {
+          "id": 760,
+          "title": "数据库连接池"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 19.1863,
+      "answer_latency_seconds": 51.399,
+      "total_latency_seconds": 70.5853,
+      "prompt_tokens": 363,
+      "completion_tokens": 2007,
+      "total_tokens": 2370,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "type",
+        "key",
+        "rows",
+        "filtered",
+        "Extra"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答覆盖了所有参考要点，且补充了额外信息，仅少提及了`key_len`和`ref`，但不影响整体正确性。",
+      "judge_latency_seconds": 23.3846,
+      "judge_prompt_tokens": 793,
+      "judge_completion_tokens": 87
+    },
+    {
+      "id": "paraphrase-sse",
+      "query": "为什么网页可以边接收边展示模型的生成结果？",
+      "gold_keys": [
+        "sse"
+      ],
+      "answer_points": [
+        "HTTP 长连接",
+        "服务器单向推送",
+        "Token 和进度事件"
+      ],
+      "tags": [
+        "paraphrase",
+        "backend"
+      ],
+      "answer": "网页能“边接收边展示”，本质上是把**模型生成、网络传输、页面渲染**组成了一条流水线：模型生成一点，服务端就推送一点，前端收到后立即追加到页面，而不是等完整回答生成完再一次性返回。\n\n### 推送通道：SSE 或 WebSocket\n\nSSE 使用普通 HTTP 长连接，由服务器持续向浏览器单向推送文本事件，很适合推送模型 Token、任务进度和状态通知，而且实现简单、支持自动重连。[知识#787]\n\n如果还需要客户端随时向服务端发送实时消息，例如协同编辑或双向聊天，也可以使用 WebSocket。它是全双工连接，但连接管理和多实例扩展通常比 SSE 更复杂；对于“主要是服务端持续输出模型结果”的场景，SSE 往往已经足够。[知识#788]\n\n多实例部署时，还需要让任务事件到达浏览器实际连接的实例。可以通过 Redis 任务队列和 Redis Pub/Sub，将任务事件广播到所有 API 实例，使浏览器能够收到同一个任务的进度。[知识#744]\n\n### 模型补充（非知识库）\n\n具体过程通常是：\n\n```text\n模型生成一个 Token / 一小段文本\n        ↓\n后端立即写入流式响应，并尽快 flush\n        ↓\n浏览器收到一个事件或数据块\n        ↓\n前端把 delta 追加到当前消息\n        ↓\n浏览器重新渲染，用户看到文字逐渐增加\n```\n\n这里有三个关键点：\n\n1. **HTTP 响应不必等全部内容生成完才开始发送。**  \n   服务端可以保持一个响应不结束，持续写出数据。SSE 通常使用 `text/event-stream`，按事件发送类似 `data: ...` 的内容。\n\n2. **前端按“增量”处理，而不是等待完整响应。**  \n   例如每收到 `{\"delta\":\"你好\"}`，就把“你好”拼接到现有消息后；使用 `EventSource` 时可在消息回调中处理，也可以通过 `fetch` 的 `ReadableStream` 自行读取数据块。\n\n3. **传输链路不能把所有内容缓冲到最后。**  \n   如果后端等模型结束后才写出，或者网关、反向代理缓冲了整个响应，用户看到的仍可能是“长时间等待后一次性出现”。\n\n另外，页面上的“打字机效果”不一定等于模型的真实生成速度：有些前端会为了视觉效果，对已收到的文本再做逐字播放或节流渲染。核心并不是网页能预知答案，而是**服务端提前分段发送，前端提前分段显示**。",
+      "retrieved": [
+        {
+          "id": 787,
+          "title": "Server-Sent Events 流式推送"
+        },
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 788,
+          "title": "WebSocket 双向通信"
+        },
+        {
+          "id": 744,
+          "title": "Redis 支持多实例任务和 SSE"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 16.5386,
+      "answer_latency_seconds": 56.6301,
+      "total_latency_seconds": 73.1687,
+      "prompt_tokens": 350,
+      "completion_tokens": 1909,
+      "total_tokens": 2259,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "HTTP 长连接",
+        "服务器单向推送",
+        "Token 和进度事件"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答正确解释了为什么网页可以边接收边展示模型的生成结果，且覆盖了参考要点，没有关键事实错误。",
+      "judge_latency_seconds": 20.385,
+      "judge_prompt_tokens": 778,
+      "judge_completion_tokens": 86
+    },
+    {
+      "id": "direct-websocket",
+      "query": "WebSocket 相比 SSE 多支持什么通信能力？",
+      "gold_keys": [
+        "websocket"
+      ],
+      "answer_points": [
+        "全双工",
+        "双向主动发送",
+        "连接管理更复杂"
+      ],
+      "tags": [
+        "direct",
+        "backend"
+      ],
+      "answer": "核心多出的是**全双工、双向主动通信能力**：WebSocket 建立连接后，不仅服务器能主动向客户端推送消息，**客户端也能通过同一连接随时主动向服务器发送消息**。[知识#788]\n\n相比之下，SSE 只支持**服务器向浏览器单向推送文本事件**，更适合模型 Token 输出、任务进度和状态通知；WebSocket 则更适合实时聊天、协同编辑、双向游戏等需要频繁双向交互的场景。[知识#787][知识#788]",
+      "retrieved": [
+        {
+          "id": 788,
+          "title": "WebSocket 双向通信"
+        },
+        {
+          "id": 787,
+          "title": "Server-Sent Events 流式推送"
+        },
+        {
+          "id": 744,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 790,
+          "title": "CSRF 与 XSS 的区别"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 14.6564,
+      "answer_latency_seconds": 11.3228,
+      "total_latency_seconds": 25.9792,
+      "prompt_tokens": 363,
+      "completion_tokens": 446,
+      "total_tokens": 809,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "全双工",
+        "双向主动通信能力"
+      ],
+      "missing_points": [
+        "连接管理更复杂"
+      ],
+      "critical_errors": [],
+      "reason": "回答正确覆盖了主要要点，但遗漏了参考要点中的连接管理复杂性。",
+      "judge_latency_seconds": 33.8156,
+      "judge_prompt_tokens": 334,
+      "judge_completion_tokens": 74
+    },
+    {
+      "id": "paraphrase-cors",
+      "query": "前后端部署在不同域名时，浏览器为什么会先发 OPTIONS 请求？",
+      "gold_keys": [
+        "cors"
+      ],
+      "answer_points": [
+        "跨域预检",
+        "允许的来源和方法",
+        "凭证"
+      ],
+      "tags": [
+        "paraphrase",
+        "security"
+      ],
+      "answer": "并不是所有跨域请求都会先发 `OPTIONS`。前后端域名不同，严格说协议、域名或端口任一不同，就属于跨源。当请求使用**非简单方法或自定义请求头**等情况时，浏览器会自动先发送 `OPTIONS` 预检请求，确认服务器允许该来源、方法和请求头；预检通过后，才发送真正的业务请求。[知识#789]\n\n**模型补充（非知识库）**\n\n浏览器这样做，是为了避免恶意网页直接借助用户的浏览器，向其他站点或内网服务发送可能影响数据的高风险请求。服务器通过 CORS 响应头明确声明“允许谁、以什么方式访问”。\n\n通常不会预检的是“简单请求”，例如同时满足：\n\n- 方法为 `GET`、`HEAD` 或 `POST`；\n- 没有 `Authorization`、`X-Token` 等自定义请求头；\n- `Content-Type` 仅为 `application/x-www-form-urlencoded`、`multipart/form-data` 或 `text/plain` 等允许值。\n\n前后端分离项目很容易触发预检，例如：\n\n```http\nPOST https://api.example.com/users\nAuthorization: Bearer ...\nContent-Type: application/json\n```\n\n这里 `Authorization` 和 `application/json` 都会使请求不再属于简单请求。浏览器可能先发出：\n\n```http\nOPTIONS /users\nOrigin: https://app.example.com\nAccess-Control-Request-Method: POST\nAccess-Control-Request-Headers: authorization,content-type\n```\n\n服务器需要正确响应，例如：\n\n```http\nHTTP/1.1 204 No Content\nAccess-Control-Allow-Origin: https://app.example.com\nAccess-Control-Allow-Methods: POST, GET, OPTIONS\nAccess-Control-Allow-Headers: Authorization, Content-Type\nAccess-Control-Max-Age: 600\n```\n\n注意几点：\n\n- `OPTIONS` 是浏览器自动发送的，不代表业务接口被调用了两次。\n- 预检失败时，真正的业务请求通常不会发出。\n- 预检成功后，**正式响应仍需携带正确的 `Access-Control-Allow-Origin`**，否则请求可能已到达服务器，但浏览器不允许前端 JavaScript 读取响应。\n- 如果需要跨域携带 Cookie 等凭据，还涉及 `Access-Control-Allow-Credentials: true`，且允许来源通常不能配置为 `*`。\n- 预检不是登录鉴权，也不能替代 CSRF 防护；`Access-Control-Max-Age` 可用于缓存预检结果，减少重复的 `OPTIONS` 请求。",
+      "retrieved": [
+        {
+          "id": 789,
+          "title": "CORS 跨域请求与预检"
+        },
+        {
+          "id": 746,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 790,
+          "title": "CSRF 与 XSS 的区别"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 38.3121,
+      "answer_latency_seconds": 67.8711,
+      "total_latency_seconds": 106.1832,
+      "prompt_tokens": 374,
+      "completion_tokens": 2425,
+      "total_tokens": 2799,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 92,
+      "covered_points": [
+        "跨域预检",
+        "允许的来源和方法",
+        "凭证"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答覆盖了主要知识点，但未明确指出`OPTIONS`请求是浏览器自动发送的，且解释了预检失败的后果。",
+      "judge_latency_seconds": 16.1656,
+      "judge_prompt_tokens": 772,
+      "judge_completion_tokens": 85
+    },
+    {
+      "id": "direct-password-hash",
+      "query": "密码为什么必须使用 Argon2 这类算法哈希？",
+      "gold_keys": [
+        "password_hash"
+      ],
+      "answer_points": [
+        "不能明文保存",
+        "带盐",
+        "计算成本"
+      ],
+      "tags": [
+        "direct",
+        "security"
+      ],
+      "answer": "核心原因是：**即使数据库泄露，也不能让攻击者直接拿到密码，并要尽可能提高其离线批量猜解的成本。**\n\n- **不能明文保存，也通常不应可逆加密保存。**密码不应明文或可逆加密保存；验证时也不应“解密出原密码”，而是按相同盐和参数重新计算哈希，再比较哈希结果。[知识#791]\n- **Argon2 针对密码猜测做了成本设计。**它使用盐，并提供可调的时间、内存成本，使攻击者拿到哈希后，进行批量离线破解更困难；盐还能避免相同密码直接产生相同哈希，降低预计算复用的价值。[知识#791]\n- **它不能替代其他防护措施。**Argon2 主要提高数据库泄露后的离线破解成本；登录、注册等接口仍需限流，以降低在线暴力破解和资源消耗，两者是互补关系。[知识#792]\n\n**模型补充（非知识库）：**严格的“必须”应理解为**必须使用专门的密码哈希机制**，并非只能使用 Argon2。普通 MD5、SHA-1 或单次 SHA-256 计算太快，攻击者可用 GPU 等高速尝试大量字典和变体；可逆加密则还引入密钥泄露后密码被整体还原的风险。实践中通常可优先考虑 Argon2id，并配置随机盐、合理的时间与内存参数，保存算法及参数以便日后升级；在特定兼容或合规约束下，也可能选择 bcrypt、scrypt 或 PBKDF2。即使采用这些算法，弱密码仍可能被猜中，因此还应配合密码强度策略、泄露密码检查及多因素认证等措施。",
+      "retrieved": [
+        {
+          "id": 791,
+          "title": "密码哈希与 Argon2"
+        },
+        {
+          "id": 792,
+          "title": "认证接口限流"
+        },
+        {
+          "id": 746,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 43.5324,
+      "answer_latency_seconds": 37.8775,
+      "total_latency_seconds": 81.4099,
+      "prompt_tokens": 348,
+      "completion_tokens": 1325,
+      "total_tokens": 1673,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 92,
+      "covered_points": [
+        "不能明文保存",
+        "Argon2 针对密码猜测做了成本设计",
+        "它不能替代其他防护措施"
+      ],
+      "missing_points": [
+        "未明确提及带盐"
+      ],
+      "critical_errors": [],
+      "reason": "回答覆盖了主要要点，但未明确提及带盐。",
+      "judge_latency_seconds": 16.1332,
+      "judge_prompt_tokens": 603,
+      "judge_completion_tokens": 97
+    },
+    {
+      "id": "direct-rate-limit",
+      "query": "登录接口为什么需要限流？",
+      "gold_keys": [
+        "rate_limit"
+      ],
+      "answer_points": [
+        "限制失败次数",
+        "降低暴力破解",
+        "时间窗口"
+      ],
+      "tags": [
+        "direct",
+        "security"
+      ],
+      "answer": "登录接口是少数“未认证就能调用、且直接校验凭据”的接口，不限流会把两件事同时敞开：被爆破、被打资源。按知识库，登录、注册和刷新令牌接口都需要限流，核心是限制同一 IP、账号或设备的失败次数，以降低暴力破解和资源消耗 [知识#792]。\n\n具体说：\n\n- **防暴力破解/撞库**：不限流时，攻击者可以高速尝试弱口令或泄露账号密码组合；限制窗口内失败次数后，尝试速度被压到很低，破解成本显著上升 [知识#792]。\n- **防资源消耗**：大量无效认证请求会持续占用服务端资源，限流把这类开销挡在较早环节 [知识#792]。\n- **实现要点**：限流键要带时间窗口，例如按 IP、账号或设备统计窗口内失败次数；触发限流时返回明确的重试时间，而不是只报一个模糊错误 [知识#792]。\n\n模型补充（非知识库）：常见做法是失败才计数、登录成功后清理或放宽该账号/设备的计数，避免误伤正常用户；触发时返回 `429` 并携带 `Retry-After` 或“请在 N 分钟后重试”。另外，限流只是兜底之一，不能替代强密码哈希、MFA/验证码、异常登录监控和告警；只按 IP 限流也容易误伤 NAT 后的正常用户，所以通常要账号、IP、设备几个维度配合。",
+      "retrieved": [
+        {
+          "id": 792,
+          "title": "认证接口限流"
+        },
+        {
+          "id": 746,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 767,
+          "title": "接口幂等与重复请求"
+        },
+        {
+          "id": 750,
+          "title": "知识库用户隔离"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 15.6037,
+      "answer_latency_seconds": 28.7488,
+      "total_latency_seconds": 44.3524,
+      "prompt_tokens": 334,
+      "completion_tokens": 1082,
+      "total_tokens": 1416,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "防暴力破解/撞库",
+        "防资源消耗",
+        "实现要点"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，仅少量补充了非知识库内容，未出现关键错误。",
+      "judge_latency_seconds": 20.6382,
+      "judge_prompt_tokens": 558,
+      "judge_completion_tokens": 78
+    },
+    {
+      "id": "direct-soft-delete",
+      "query": "软删除有哪些优点，又需要注意什么？",
+      "gold_keys": [
+        "soft_delete"
+      ],
+      "answer_points": [
+        "deleted_at",
+        "审计和恢复",
+        "查询排除已删除数据"
+      ],
+      "tags": [
+        "direct",
+        "database"
+      ],
+      "answer": "软删除的核心是用 `deleted_at` 等字段标记“已删除”，而不是立即物理删除记录。它用额外的查询和约束处理成本，换取**审计与恢复能力**。[知识#793]\n\n### 主要优点\n\n- **误删可恢复**：可以通过回收站、撤销删除等机制恢复数据，降低误操作和运维事故的影响。\n- **便于审计追溯**：记录仍然存在，并能保留删除时间，方便排查“何时删过、删前是什么状态”等问题。\n- **删除不再立即不可逆**：适合需要保留历史业务数据、但又不想让其继续出现在正常业务中的场景。[知识#793]\n\n### 必须注意的问题\n\n1. **所有正常查询都要排除已删除数据**  \n   通常需要带上 `deleted_at IS NULL`，否则可能出现“已经删除，但列表、详情或统计里仍能看到”的问题。[知识#793]  \n   在多用户知识库中，还不能只过滤删除标记：查询必须同时包含当前用户 ID；知识检索还应限制为 `approved` 且未删除，防止越权访问其他账号的数据。[知识#750]\n\n2. **重新设计唯一约束**  \n   例如邮箱要求唯一，软删除后原记录仍占用该邮箱，可能阻止用户重新注册。需要根据业务决定：允许复用、禁止复用，还是恢复时处理冲突，不能沿用物理删除时的假设。[知识#793]\n\n3. **明确关联数据的策略**  \n   父记录软删除后，子记录是一起软删除、继续保留，还是阻止删除？历史订单是否还能显示被删除用户的信息？恢复父记录时是否恢复子记录？这些都需要统一定义，否则容易产生脏数据或前后台口径不一致。[知识#793]\n\n### 模型补充（非知识库）：落地时还容易忽略的细节\n\n- **覆盖所有读取路径**：除了 ORM 默认查询，还要检查原生 SQL、报表统计、导出、缓存、搜索索引、异步任务和后台管理接口；回收站等管理查询则应单独授权。\n- **唯一索引不能照搬一种写法**：可考虑“仅对未删除记录生效”的唯一索引，或删除时对唯一字段做墓碑化处理。具体方案依赖数据库，不能简单认为 `(email, deleted_at)` 在所有数据库中都能保证正确性。\n- **控制性能和存储膨胀**：软删除数据会长期占用表和索引空间。应按实际查询设计索引，并制定归档、定期物理清理和保留期限策略。\n- **恢复也是一次业务操作**：恢复前检查唯一值冲突、关联记录状态和当前权限，必要时放在事务中处理。\n- **软删除不等于安全擦除**：记录及备份中可能仍保留敏感信息，不能用它代替隐私合规要求的物理删除或匿名化流程。\n\n另外，**软删除解决的是数据可恢复性，不代替操作审批**。对于高风险删除，仍可先创建 `pending_confirmation` 动作，只有用户确认后才执行副作用；用户拒绝则不修改数据。[知识#743]\n\n一句话概括：**软删除不是免费的“后悔药”，而是一套包含查询过滤、唯一约束、关联策略、恢复流程和数据保留周期的完整机制。**",
+      "retrieved": [
+        {
+          "id": 793,
+          "title": "数据库软删除"
+        },
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 756,
+          "title": "知识草稿批量审核"
+        },
+        {
+          "id": 750,
+          "title": "知识库用户隔离"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 13.8972,
+      "answer_latency_seconds": 83.8399,
+      "total_latency_seconds": 97.7371,
+      "prompt_tokens": 326,
+      "completion_tokens": 3002,
+      "total_tokens": 3328,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 92,
+      "covered_points": [
+        "deleted_at",
+        "审计与恢复",
+        "查询排除已删除数据",
+        "所有正常查询都要排除已删除数据",
+        "重新设计唯一约束",
+        "明确关联数据的策略",
+        "软删除不代替操作审批"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，没有关键事实错误，但有轻微遗漏，如性能和存储膨胀的具体策略未详细展开。",
+      "judge_latency_seconds": 26.6952,
+      "judge_prompt_tokens": 945,
+      "judge_completion_tokens": 125
+    },
+    {
+      "id": "direct-docker-compose",
+      "query": "Docker Compose 在本地部署中解决什么问题？",
+      "gold_keys": [
+        "docker_compose"
+      ],
+      "answer_points": [
+        "定义多个服务",
+        "网络互通",
+        "单机部署"
+      ],
+      "tags": [
+        "direct",
+        "devops"
+      ],
+      "answer": "Docker Compose 主要解决的是**本地多服务应用的统一编排和环境复现问题**：\n\n- **集中定义整套环境**：用一个配置文件描述前端、后端、数据库等服务，以及它们所需的网络，避免分别手动启动和配置各个组件。\n- **简化服务互联**：服务之间可以通过服务名互相访问，例如后端按数据库服务名连接数据库，而不必依赖写死的本机地址。\n- **便于整体管理和联调**：把这些服务作为一个应用栈来管理，让本地演示、开发和测试环境更容易重复搭建。[知识#794]\n\n它的边界也很明确：**适合本地演示和单机部署，不负责跨机器调度**。因此，它解决的是“单机上一组容器如何协同运行”，而不是集群中的调度、扩缩容或跨节点高可用问题。[知识#794]",
+      "retrieved": [
+        {
+          "id": 794,
+          "title": "Docker Compose 本地编排"
+        },
+        {
+          "id": 744,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 761,
+          "title": "FastAPI 依赖注入"
+        },
+        {
+          "id": 796,
+          "title": "消息队列与后台任务"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 11.194,
+      "answer_latency_seconds": 19.9816,
+      "total_latency_seconds": 31.1756,
+      "prompt_tokens": 351,
+      "completion_tokens": 657,
+      "total_tokens": 1008,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "集中定义整套环境",
+        "简化服务互联",
+        "便于整体管理和联调",
+        "适合本地演示和单机部署"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，仅少量遗漏网络互通细节。",
+      "judge_latency_seconds": 2.4563,
+      "judge_prompt_tokens": 409,
+      "judge_completion_tokens": 89
+    },
+    {
+      "id": "direct-redis-cache",
+      "query": "Redis 缓存怎样降低数据库查询压力？",
+      "gold_keys": [
+        "redis_cache"
+      ],
+      "answer_points": [
+        "内存缓存",
+        "热点数据",
+        "过期和失效策略"
+      ],
+      "tags": [
+        "direct",
+        "infrastructure"
+      ],
+      "answer": "Redis 的核心作用是：**把热点数据保存在内存缓存中，让重复读请求尽量命中 Redis，而不是每次都访问数据库**，从而减少数据库查询次数和负载。[知识#795]\n\n**模型补充（非知识库）**，典型读流程是：\n\n1. 请求先查询 Redis。\n2. **缓存命中**：直接返回，不产生数据库查询。\n3. **缓存未命中**：查询数据库，将结果写入 Redis 并设置过期时间，再返回。\n4. 数据更新或删除时，按既定策略删除或更新缓存，避免长期读取陈旧副本。[知识#795]\n\n例如，商品详情被频繁读取时，第一个未命中请求访问数据库，后续请求在缓存有效期内可直接读取 Redis。因此，它主要降低的是**到达数据库的查询 QPS**，尤其适合“读多写少、热点明显、允许短暂延迟一致”的数据；它并不会让某一条复杂 SQL 本身执行得更快。\n\n实践中需要同时处理：\n\n- **过期时间**：按数据可接受的陈旧程度设置 TTL；可为 TTL 加随机值，减少大量 key 同时过期造成的集中回源。\n- **失效策略**：更新数据库后删除或更新缓存，并明确失败时的补偿方式，避免长期脏读。[知识#795]\n- **缓存穿透**：对不存在的值短期缓存空结果，或使用布隆过滤器，避免恶意/无效请求持续打到数据库。\n- **缓存击穿**：极热点 key 失效时，可用回源互斥锁等方式限制并发重建，防止同一时刻大量请求回源。\n- **缓存雪崩**：避免大量 key 同时失效，并配合限流、降级等措施保护数据库。\n\n另外，Redis 缓存与数据库连接池是互补关系：缓存减少查询次数；连接池复用连接，降低建立 TCP 和认证连接的开销，但不会减少 SQL 执行次数，池大小仍需与数据库承载能力匹配。[知识#760]",
+      "retrieved": [
+        {
+          "id": 795,
+          "title": "Redis 缓存"
+        },
+        {
+          "id": 760,
+          "title": "数据库连接池"
+        },
+        {
+          "id": 744,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 18.1098,
+      "answer_latency_seconds": 19.9766,
+      "total_latency_seconds": 38.0864,
+      "prompt_tokens": 350,
+      "completion_tokens": 733,
+      "total_tokens": 1083,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "内存缓存",
+        "热点数据",
+        "过期和失效策略"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了所有参考要点，且补充了额外的实践细节，仅少量遗漏未提及。",
+      "judge_latency_seconds": 2.0245,
+      "judge_prompt_tokens": 674,
+      "judge_completion_tokens": 78
+    },
+    {
+      "id": "direct-message-queue",
+      "query": "消息队列为什么适合执行长时间后台任务？",
+      "gold_keys": [
+        "message_queue"
+      ],
+      "answer_points": [
+        "提交与执行解耦",
+        "重试",
+        "削峰"
+      ],
+      "tags": [
+        "direct",
+        "infrastructure"
+      ],
+      "answer": "消息队列适合长时间后台任务，核心不是“让任务跑得更快”，而是把**任务提交与任务执行解耦**，并由此获得异步处理、重试和削峰能力。[知识#796]\n\n具体体现在：\n\n- **不阻塞请求**：接口收到任务后可以尽快返回任务 ID，耗时的长文本入库等工作交给独立工作进程执行，不必绑定在单个请求协程中，避免长时间占用请求连接。[知识#796]\n- **削峰与独立扩展**：任务集中提交时可以先排队，由工作进程按自身处理能力消费；耗时任务增加时，也可以独立调整工作进程数量，而不必同步扩大 API 实例。[知识#796]\n- **失败可以重试**：后台任务遇到临时故障或超时，可以借助队列和重试机制再次处理，而不是因为一次请求结束就丢失整个任务。[知识#796]\n- **便于多实例共享进度**：多实例部署时，可以用 Redis 作为任务队列，并通过 Redis Pub/Sub 把任务事件广播到所有 API 实例，使连接在任意实例上的浏览器都能收到同一任务的进度。[知识#744]\n\n但需要同时注意：**重试意味着任务可能重复执行**。因此长任务通常要设置幂等键、唯一约束和阶段状态，让重复投递只产生一次有效处理，或直接返回已有结果；否则可能重复入库、重复扣费或重复产生副作用。[知识#797]\n\n**模型补充（非知识库）**：工程上通常还会把任务状态、结果和错误信息单独持久化，由工作进程执行具体逻辑，并配合心跳或租约、超时、取消、死信队列等机制。消息队列负责可靠地传递和调度任务，并不适合把耗时业务逻辑直接写在消息回调里。对于很短、失败影响小的任务，同步执行反而可能更简单。",
+      "retrieved": [
+        {
+          "id": 796,
+          "title": "消息队列与后台任务"
+        },
+        {
+          "id": 797,
+          "title": "后台任务幂等键"
+        },
+        {
+          "id": 744,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 749,
+          "title": "长对话上下文压缩"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 15.9338,
+      "answer_latency_seconds": 25.8497,
+      "total_latency_seconds": 41.7835,
+      "prompt_tokens": 342,
+      "completion_tokens": 982,
+      "total_tokens": 1324,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "任务提交与执行解耦",
+        "削峰",
+        "重试"
+      ],
+      "missing_points": [
+        "多实例共享进度"
+      ],
+      "critical_errors": [],
+      "reason": "回答覆盖了主要参考要点，但遗漏了多实例共享进度，其余内容准确无误。",
+      "judge_latency_seconds": 22.6431,
+      "judge_prompt_tokens": 647,
+      "judge_completion_tokens": 82
+    },
+    {
+      "id": "paraphrase-idempotent-job",
+      "query": "后台任务重试时怎样避免重复处理同一份知识？",
+      "gold_keys": [
+        "idempotent_job"
+      ],
+      "answer_points": [
+        "幂等键",
+        "唯一约束",
+        "阶段状态"
+      ],
+      "tags": [
+        "paraphrase",
+        "reliability"
+      ],
+      "answer": "核心思路不是“保证不重试”，而是让重试幂等：同一份知识的任务重复投递，只产生一次有效处理，或直接返回已有结果。[知识#797][知识#767]\n\n**知识库给出的三个抓手**\n- **幂等键**：给任务设置幂等键，同一知识、同一操作对应同一个键，重复提交能识别为同一任务。[知识#797]\n- **唯一约束**：用数据库唯一约束兜底，重复创建会被约束挡住，而不是靠应用层“先查再插”的侥幸心理。[知识#797][知识#767]\n- **阶段状态 / 状态机**：记录任务处理阶段，重试时按状态决定是跳过、返回已有结果，还是继续处理，避免每次从头再来。[知识#797][知识#767]\n\n另外两点背景：长文本入库这类耗时任务本就适合走消息队列 + 独立工作进程，超时和重试是常态，所以消费端要按“可能重复执行”来设计。[知识#796] 任务和知识查询都要带当前用户 ID，返回“已有结果”时不能跨账号命中，避免把别人的任务结果返回给当前用户。[知识#750]\n\n**具体落地建议（模型补充（非知识库））**\n1. **幂等键生成**：可用 `user_id + 知识内容哈希`（或 `知识ID + 操作类型 + 版本`），在任务表上建唯一索引；插入冲突时改为查询已有任务，返回其状态和结果。\n2. **原子抢占执行**：如 `UPDATE tasks SET status='processing' WHERE id=? AND status IN ('pending','retry')`，影响行数为 0 说明别人在处理或已完成，直接跳过/返回；已完成任务关联知识 ID，重试直接返回该结果。\n3. **业务侧再去重**：知识表加 `(user_id, content_hash)` 唯一约束，并把“写知识 + 更新任务状态”放在同一事务，堵住“处理完了但还没改状态就崩溃”导致的重复入库窗口。\n4. **分阶段断点续跑**：如 `parsed → chunked → embedded → done`，重试从失败阶段继续；已生成的阶段产物（如某分块的向量）按内容哈希跳过，减少重复消耗。\n5. **防卡死与兜底**：`processing` 状态配心跳/超时回收，重试加退避和最大次数，多次失败转人工或死信，避免任务一直占着重试又永远完不成。\n\n一句话流程：**提交时算幂等键 → 唯一约束保证只建一个任务 → 状态机决定执行/跳过/返回旧结果 → 业务唯一约束 + 事务防崩溃窗口 → 按用户 ID 隔离查询。**",
+      "retrieved": [
+        {
+          "id": 797,
+          "title": "后台任务幂等键"
+        },
+        {
+          "id": 796,
+          "title": "消息队列与后台任务"
+        },
+        {
+          "id": 750,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 767,
+          "title": "接口幂等与重复请求"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 13.581,
+      "answer_latency_seconds": 51.7663,
+      "total_latency_seconds": 65.3473,
+      "prompt_tokens": 340,
+      "completion_tokens": 2285,
+      "total_tokens": 2625,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "幂等键",
+        "唯一约束",
+        "阶段状态"
+      ],
+      "missing_points": [],
+      "critical_errors": [],
+      "reason": "回答准确覆盖了参考要点，仅少量遗漏未提及具体实现细节，不影响核心结论正确性。",
+      "judge_latency_seconds": 26.8137,
+      "judge_prompt_tokens": 861,
+      "judge_completion_tokens": 75
+    },
+    {
+      "id": "multi-agent-long-text",
+      "query": "如何同时降低长文档带来的工具调用风险并保持问答结构完整？",
+      "gold_keys": [
+        "prompt_injection",
+        "agent_tools",
+        "rag_chunking"
+      ],
+      "answer_points": [
+        "正文数据隔离",
+        "工具权限分级",
+        "问答边界切块"
+      ],
+      "tags": [
+        "multi",
+        "agent",
+        "rag"
+      ],
+      "answer": "核心思路是：**把“工具调用安全”放在规划侧解决，把“问答结构完整”放在数据源与检索侧解决**。这样不必为了保留结构而把长文档塞进规划上下文，两者可以同时成立。\n\n### 1. 规划侧隔离原文，切断文档内容触发工具调用的路径\n长文档录入后保存为独立数据源，规划模型只接收操作指令和 `source_message_id`，不接收文档原文。[知识#754]\n\n这同时带来两个效果：\n\n- 文档中的句子不会被直接当成 Agent 指令，降低非预期工具调用风险；\n- 规划上下文不因长文档膨胀，减少后续指令被稀释的问题。\n\n### 2. 在数据源内部做结构感知切块，而不是靠截断原文控长\n切块时先识别标题、段落、问答对、列表和代码块；标题与首段绑定，问题与答案绑定。只有单个语义单元仍然超长时，才按完整句子拆分。[知识#741]\n\n关键在于：**切块发生在独立数据源内，供后续按需检索，不发生在规划提示词里**。因此即使规划器看不见原文，问答对仍然完整保存，召回时不会只拿到问题、半个答案，或失去所属标题。\n\n### 3. 按需少量召回，并固定关键指令位置\n检索时通过 `source_message_id` 定位数据源，只返回少量高相关内容，不无差别塞满上下文；系统约束、工具使用规则和输出要求等关键指令放在稳定位置，避免夹在长文档中间而被忽略。[知识#775]\n\n这一步同时服务两个目标：\n\n- 上下文更短、指令更稳定，降低规划漂移和误调用概率；\n- 召回块仍保留“标题—问题—答案”关系，回答可以按完整问答结构组织，而不是拼凑碎片。\n\n### 4. 长对话再用摘要控制状态，不丢待答问题\n对话变长后，保留最近若干条消息，把更早内容压缩为摘要；摘要保留事实、用户偏好和未解决问题。[知识#749] 文档原文仍留在数据源，摘要主要承载对话状态。其中“未解决问题”尤其重要：多轮追问时，尚未回答的问题不会因压缩而消失。\n\n### 推荐的串联流程\n1. 文档入库，返回 `source_message_id`，规划器只拿到用户指令和 ID。[知识#754]\n2. 数据源内完成结构感知切块，保持问答对绑定。[知识#741]\n3. 规划器根据用户指令发起检索，取回少量高相关块。[知识#775]\n4. 关键指令保持固定位置，依据召回块按“问题—答案”成对作答。\n5. 对话过长时生成摘要，并继续保留未解决问题。[知识#749]\n\n**模型补充（非知识库）**：还可在工程上把召回文档块仅作为只读证据，不执行其中的命令；对高风险工具增加参数校验、白名单或人工确认。输出前检查每个召回问题是否都有对应答案，缺失则继续按 ID 检索，或记入未解决问题。\n\n简言之：**安全来自“规划器不直接接触长文档原文”，完整来自“数据源内问答对不拆、按需成对取回”**，所以二者不是取舍关系。",
+      "retrieved": [
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 749,
+          "title": "长对话上下文压缩"
+        },
+        {
+          "id": 775,
+          "title": "长上下文中间信息衰减"
+        },
+        {
+          "id": 741,
+          "title": "结构感知 RAG 切块"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 11.518,
+      "answer_latency_seconds": 67.5286,
+      "total_latency_seconds": 79.0465,
+      "prompt_tokens": 345,
+      "completion_tokens": 2709,
+      "total_tokens": 3054,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "工具调用安全",
+        "问答结构完整",
+        "文档隔离",
+        "结构感知切块",
+        "按需召回",
+        "对话摘要"
+      ],
+      "missing_points": [
+        "未提及工具权限分级"
+      ],
+      "critical_errors": [],
+      "reason": "回答覆盖了主要要点，但缺少工具权限分级的描述。",
+      "judge_latency_seconds": 13.8088,
+      "judge_prompt_tokens": 1071,
+      "judge_completion_tokens": 103
+    },
+    {
+      "id": "multi-task-idempotency",
+      "query": "数据库事务、接口幂等和后台任务幂等分别如何提高可靠性？",
+      "gold_keys": [
+        "db_transaction",
+        "idempotency",
+        "idempotent_job"
+      ],
+      "answer_points": [
+        "事务回滚",
+        "接口幂等键",
+        "任务幂等处理"
+      ],
+      "tags": [
+        "multi",
+        "backend",
+        "reliability"
+      ],
+      "answer": "可以把三者理解为三道不同的可靠性防线：**事务防止“一次操作做了一半”，接口幂等防止“同一请求被算作多次”，后台任务幂等防止“同一任务重复产生副作用”。**\n\n### 1. 数据库事务：保证单次事务内的写入完整可靠\n\n事务通过 ACID 提高可靠性：[知识#782]\n\n- **原子性**：多步操作要么全部成功，要么全部撤销，避免中途失败留下“半完成”数据。\n- **一致性**：使数据库从一个一致状态转换到另一个一致状态。\n- **隔离性**：并发事务相互隔离，降低并发写入相互破坏的风险。\n- **持久性**：已经提交的数据，在故障后仍然保留。\n\n因此，事务主要解决的是**写入中途失败、并发访问以及提交后的故障恢复问题**。\n\n### 2. 接口幂等：让重复请求不会重复改变业务结果\n\n幂等表示：同一个请求执行多次，与执行一次得到相同的业务结果。[知识#767]\n\n可以使用：\n\n- **幂等键**：识别哪些请求属于同一次业务操作；\n- **唯一约束**：在数据库层面阻止重复记录；\n- **状态机**：限制状态只能按合法路径推进，避免重复处理。\n\n这样，即使发生重复请求，也可以返回已有结果或跳过重复处理，从而防止**重复支付、重复创建或重复删除**。[知识#767]\n\n### 3. 后台任务幂等：让任务可以安全重试\n\n后台任务可能因超时或重试而重复执行。可以为任务设置**任务幂等键、唯一约束和阶段状态**，使重复投递只产生一次有效处理，或者直接返回已有结果。[知识#797]\n\n这与消息队列的重试能力是互补的：消息队列将任务提交与执行解耦，支持异步处理、重试和削峰；长文本入库等耗时任务也适合由队列和独立工作进程执行。[知识#796] **重试提高任务最终完成的机会，而幂等保证重试不会造成重复副作用。**\n\n### 模型补充（非知识库）：三者的边界与组合\n\n三者不能相互替代：\n\n- 只靠事务，不能自动阻止后续 HTTP 重试或消息重复投递；\n- 只做接口幂等，不代表异步工作进程内部的每次执行都幂等；\n- 只做任务幂等，也不能代替事务来保证多步写入的原子性。\n\n常见组合是：**接口层用幂等键处理重复请求，数据库写入用事务保证完整性，后台任务再用任务幂等键和阶段状态保证安全重试。** 如果还涉及第三方支付、邮件等外部副作用，本地数据库事务无法自动将其回滚，通常还需要外部幂等、补偿或对账机制。",
+      "retrieved": [
+        {
+          "id": 797,
+          "title": "后台任务幂等键"
+        },
+        {
+          "id": 767,
+          "title": "接口幂等与重复请求"
+        },
+        {
+          "id": 796,
+          "title": "消息队列与后台任务"
+        },
+        {
+          "id": 782,
+          "title": "数据库事务 ACID"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 17.4037,
+      "answer_latency_seconds": 60.1839,
+      "total_latency_seconds": 77.5876,
+      "prompt_tokens": 347,
+      "completion_tokens": 2251,
+      "total_tokens": 2598,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "事务回滚",
+        "接口幂等键",
+        "任务幂等处理"
+      ],
+      "missing_points": [
+        "未详细解释事务的ACID特性"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本正确，但缺少对事务ACID特性的详细解释。",
+      "judge_latency_seconds": 17.8105,
+      "judge_prompt_tokens": 918,
+      "judge_completion_tokens": 91
+    },
+    {
+      "id": "multi-retrieval-system",
+      "query": "可靠的 RAG 检索为什么不能只看语义相似度？",
+      "gold_keys": [
+        "cosine_similarity",
+        "bm25",
+        "tenant_isolation",
+        "rag_metrics"
+      ],
+      "answer_points": [
+        "向量相似度",
+        "关键词召回",
+        "用户隔离",
+        "离线评测"
+      ],
+      "tags": [
+        "multi",
+        "rag",
+        "evaluation"
+      ],
+      "answer": "因为**语义相似度只回答“像不像”，而可靠检索还要回答“是否找得准、找得全、排得前，以及上下文是否完整”**。它应当是检索系统中的一个信号，而不是唯一的可靠性判据。\n\n1. **语义相似可能漏掉精确匹配**  \n   Embedding 擅长发现语义相近的内容，但面对专有名词、产品型号、错误码和精确字段时，关键词检索往往更稳定。例如，语义相近的说明文档未必包含查询要求的那个具体字段。因此，可靠检索通常需要向量与关键词混合；Embedding 不可用时，还应能降级到标题、正文、标签和关联问题的关键词匹配。[知识#751]\n\n2. **一个高相似度结果，不代表整体检索可靠**  \n   Top 1 分数很高，可能仍然漏掉其他相关内容，或者把最相关内容排得很靠后。因此需要分别评估：  \n   - **Hit@K**：前 K 条是否至少有一条相关；  \n   - **Recall@K**：相关内容被找回了多少；  \n   - **MRR**：第一条相关结果排得是否靠前；  \n   - **nDCG**：同时考虑相关程度与排序位置。[知识#773]  \n   \n   这些指标关注的维度不同，也说明“相似度最高”不能替代对召回覆盖和排序质量的评价。\n\n3. **不同检索器的原始分数不能直接比较**  \n   向量相似度与关键词检索分数通常不属于同一标度，不能简单地拿数值大小决定谁更可靠。RRF 的做法是根据同一结果在多个排序列表中的**名次**进行融合，适合合并向量检索与关键词检索结果，从而利用两类检索的互补性。[知识#772]\n\n4. **相似度作用于切块，切块不好会直接影响检索效果**  \n   如果标题与首段被拆开、问题与答案分离，即使某个片段被相似度检索命中，也可能缺少理解或回答所需的上下文。长文档应先识别标题、段落、问答对、列表和代码块，并绑定标题与首段、问题与答案；只有单个语义单元超长时，才按完整句子继续拆分。[知识#741]\n\n因此，一个更稳妥的流程是：\n\n**结构感知切块 → 向量与关键词并行召回 → RRF 按名次融合 → 用 Hit@K、Recall@K、MRR、nDCG 分别评估 → 保留关键词降级路径。**\n\n**模型补充（非知识库）：**语义相近还不等于约束完全一致，日期、版本、编号、否定条件等都可能不同；相似度分数也不等于答案正确性。实际系统还可能需要去重、元数据过滤、重排和引用校验，但这些同样不能由单一相似度分数替代。",
+      "retrieved": [
+        {
+          "id": 751,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 773,
+          "title": "RAG 检索评价指标"
+        },
+        {
+          "id": 741,
+          "title": "结构感知 RAG 切块"
+        },
+        {
+          "id": 772,
+          "title": "RRF 混合检索融合"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 15.2523,
+      "answer_latency_seconds": 37.0369,
+      "total_latency_seconds": 52.2892,
+      "prompt_tokens": 349,
+      "completion_tokens": 1345,
+      "total_tokens": 1694,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "语义相似度的局限性",
+        "可靠性评估的多维度",
+        "切块对检索效果的影响",
+        "向量与关键词混合检索",
+        "评估指标的重要性"
+      ],
+      "missing_points": [
+        "未提及用户隔离和离线评测"
+      ],
+      "critical_errors": [],
+      "reason": "回答全面覆盖了主要观点，但遗漏了部分参考要点。",
+      "judge_latency_seconds": 14.2072,
+      "judge_prompt_tokens": 1000,
+      "judge_completion_tokens": 112
+    },
+    {
+      "id": "no-answer-kubernetes",
+      "query": "Kubernetes Pod 水平自动扩容的指标怎么配置？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "answer": "知识库中没有 Kubernetes HPA 相关内容，以下为**模型补充（非知识库）**。\n\nKubernetes 通常使用 `autoscaling/v2` 配置 HPA。核心是：**先准备指标来源，再在 `spec.metrics` 中设置扩容目标**。\n\n## 1. 最常用：按 CPU 使用率扩缩容\n\n先给工作负载设置 `resources.requests`，因为 CPU 使用率是以 **request 为分母**计算的，不是以 limit 或节点总 CPU 为分母：\n\n```yaml\n# Deployment 中的容器配置\nresources:\n  requests:\n    cpu: 250m\n    memory: 256Mi\n  limits:\n    memory: 512Mi\n```\n\n集群需要安装 Metrics Server，然后配置 HPA：\n\n```yaml\napiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata:\n  name: web-hpa\n  namespace: default\nspec:\n  scaleTargetRef:\n    apiVersion: apps/v1\n    kind: Deployment\n    name: web\n  minReplicas: 2\n  maxReplicas: 20\n  metrics:\n    - type: Resource\n      resource:\n        name: cpu\n        target:\n          type: Utilization\n          averageUtilization: 60\n```\n\n这表示：目标 Pod 平均 CPU 使用率为 request 的 **60%**。基本计算逻辑为：\n\n```text\n期望副本数 ≈ ceil(当前副本数 × 当前指标值 / 目标指标值)\n```\n\n例如当前有 4 个 Pod，平均 CPU 使用率达到 request 的 120%，则期望副本数约为：\n\n```text\nceil(4 × 120% / 60%) = 8\n```\n\n> 内存也能配置 `Resource` 指标，但很多应用扩缩容后不会立即释放内存，容易出现“只扩不缩”，通常不建议把内存作为唯一扩缩容指标。\n\n## 2. 按业务指标扩容：QPS、并发数、队列积压\n\nMetrics Server 一般只提供 CPU、内存指标。业务指标需要额外组件：\n\n- **Prometheus Adapter**：将 Prometheus 指标暴露为 Kubernetes 自定义指标。\n- **KEDA**：适合 Prometheus、Kafka、SQS、RabbitMQ、定时扩缩容等场景，并可支持缩容到 0。\n- 其他云厂商或监控系统提供的 custom/external metrics adapter。\n\nHPA 支持的主要指标类型：\n\n| 类型 | 典型用途 | 目标示例 |\n|---|---|---|\n| `Resource` | Pod CPU、内存 | 平均 CPU 使用率 60% |\n| `Pods` | 每个 Pod 的 QPS、并发连接数 | 每 Pod 平均 50 QPS |\n| `Object` | Ingress、Service 等对象关联指标 | 某 Ingress 的请求速率 |\n| `External` | 集群外队列长度、云监控指标 | 每副本承担 30 条积压消息 |\n\n### 每个 Pod 平均 QPS\n\n假设 Prometheus Adapter 已暴露 `http_requests_per_second`：\n\n```yaml\nmetrics:\n  - type: Pods\n    pods:\n      metric:\n        name: http_requests_per_second\n      target:\n        type: AverageValue\n        averageValue: \"50\"\n```\n\n表示希望每个 Pod 平均承担约 **50 QPS**，适合请求量与副本数近似线性的服务。\n\n### 按队列积压扩容消费者\n\n假设 adapter 已暴露外部指标 `queue_messages_visible`：\n\n```yaml\nmetrics:\n  - type: External\n    external:\n      metric:\n        name: queue_messages_visible\n        selector:\n          matchLabels:\n            queue: orders\n      target:\n        type: AverageValue\n        averageValue: \"30\"\n```\n\n可理解为平均每个副本承担约 30 条积压消息。例如积压约 300 条时，目标规模大致为 10 个副本，实际还受最小/最大副本数和 HPA 计算细节限制。\n\n## 3. 多指标与扩缩容速度\n\n可以同时配置 CPU 和 QPS：\n\n```yaml\nmetrics:\n  - type: Resource\n    resource:\n      name: cpu\n      target:\n        type: Utilization\n        averageUtilization: 60\n  - type: Pods\n    pods:\n      metric:\n        name: http_requests_per_second\n      target:\n        type: AverageValue\n        averageValue: \"50\"\n```\n\n**HPA 会分别计算每个指标所需的副本数，并选择最大值**，也就是哪个指标更需要扩容，就按哪个扩。\n\n如需避免指标抖动导致频繁缩容，可增加：\n\n```yaml\nbehavior:\n  scaleUp:\n    stabilizationWindowSeconds: 0\n  scaleDown:\n    stabilizationWindowSeconds: 300\n    policies:\n      - type: Percent\n        value: 50\n        periodSeconds: 60\n```\n\n## 4. 配置后重点检查\n\n```bash\nkubectl get hpa web-hpa -w\nkubectl describe hpa web-hpa\nkubectl top pods\n```\n\n常见问题：\n\n- HPA 显示 `metrics not available`：检查 Metrics Server 或指标 adapter。\n- CPU 指标一直不生效：检查是否设置了 `resources.requests.cpu`。\n- 自定义指标找不到：确认指标已通过 `custom.metrics.k8s.io` 或 `external.metrics.k8s.io` 暴露，名称、namespace 和 selector 正确。\n- request 设置过大：使用率长期偏低，扩容过晚；设置过小：容易过早、过度扩容。\n- 突发流量扩容不及时：HPA 有采集和启动延迟，需要结合最低副本数、预热容量或 KEDA 等方案。\n- 使用 KEDA 时，通常在 `ScaledObject.triggers` 中配置指标，由 KEDA 管理生成的 HPA，不要再手工修改该 HPA。",
+      "retrieved": [
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 745,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 792,
+          "title": "认证接口限流"
+        },
+        {
+          "id": 760,
+          "title": "数据库连接池"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 12.9096,
+      "answer_latency_seconds": 117.6788,
+      "total_latency_seconds": 130.5884,
+      "prompt_tokens": 356,
+      "completion_tokens": 4432,
+      "total_tokens": 4788,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "配置 HPA 的基本步骤",
+        "CPU 使用率作为扩容指标的配置",
+        "业务指标（如 QPS）的配置",
+        "多指标配置",
+        "HPA 配置后的检查与常见问题"
+      ],
+      "missing_points": [
+        "未提及 Metrics Server 的安装步骤"
+      ],
+      "critical_errors": [],
+      "reason": "回答详细且准确，但缺少 Metrics Server 的安装步骤。",
+      "judge_latency_seconds": 15.2216,
+      "judge_prompt_tokens": 1496,
+      "judge_completion_tokens": 119
+    },
+    {
+      "id": "no-answer-react",
+      "query": "React 的 hydration mismatch 如何定位？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "answer": "现有知识未覆盖 React hydration，以下为**模型补充（非知识库）**。\n\n定位的核心是比较三份内容：**SSR 返回的原始 HTML、浏览器 hydration 前的 DOM、客户端首次 render 的结果**。修复原则是：服务器渲染和客户端首次渲染必须得到一致的结构与内容。\n\n## 1. 先拿到有效报错\n\n- 用开发模式复现，保留完整错误、组件调用栈以及 `validateDOMNesting` 警告；生产环境的压缩报错通常不够定位。\n- 用无痕窗口并禁用扩展重试。翻译、密码管理、广告拦截、Dark Reader 等扩展可能提前修改 `<html>`、`<body>` 或表单节点。\n- 如果页面后来显示正常，也不能忽略：React 可能已放弃部分 hydration，转为客户端重新渲染。\n\n## 2. 获取真正的 SSR HTML\n\n从 **Network → 文档请求 → Response** 查看，或使用带相同 Cookie、Header 的 `curl` 保存响应。\n\n不要只看 DevTools 的 **Elements**：它展示的往往已经是浏览器修正、脚本修改或 hydration 失败重渲染后的 DOM。\n\n然后重点检查：\n\n- 报错节点附近的文本、属性、子节点顺序；\n- 是否多了或少了整个子树；\n- SSR 原始 HTML 与禁用 JavaScript 后看到的 DOM 是否不同。\n\n如果原始 HTML 看起来合法，但浏览器解析后结构变化，优先检查非法嵌套，例如：\n\n```jsx\n<p><div>...</div></p>\n<table><div>...</div></table>\n```\n\n浏览器可能自动调整这些节点，导致 React 看到的 DOM 与预期不同。\n\n## 3. 二分组件树，并比较两侧输入\n\n从报错组件或其最近父组件开始，临时把一半子树替换成静态占位内容，逐步缩到最小组件。对该组件临时记录服务器和客户端首次渲染时的输入：\n\n- 时间、时区、语言和格式化结果；\n- 随机数、随机 ID；\n- `window`、屏幕宽度、`matchMedia`、User-Agent；\n- `localStorage`、Cookie、登录状态；\n- 请求数据、缓存数据、Feature Flag、环境变量。\n\n常见对应关系：\n\n| 现象 | 优先怀疑 |\n|---|---|\n| 文本不同 | `Date.now()`、`new Date()`、`Math.random()`、`toLocaleString()`、时区或数据不同 |\n| 整个子树有无不同 | `typeof window`、登录态、UA、窗口宽度、客户端存储 |\n| `id`/`class` 等属性不同 | 随机 ID、主题脚本、浏览器扩展 |\n| 结构莫名变化 | 非法 HTML 嵌套 |\n| 仅生产环境出现 | 服务端与客户端构建配置不同、 stale HTML/JS、CDN 或数据缓存 |\n\n## 4. 按“首次渲染一致”修复\n\n客户端才有的值，通常放到 `useEffect` 中更新，而不是参与首次渲染：\n\n```jsx\nfunction ClientValue() {\n  const [value, setValue] = useState(null);\n\n  useEffect(() => {\n    setValue(localStorage.getItem(\"value\"));\n  }, []);\n\n  return <span>{value ?? \"加载中\"}</span>;\n}\n```\n\n其他常见修复：\n\n- 时间由服务器生成并序列化传入，显式指定 locale 和 timeZone；不要依赖两侧默认环境一致。\n- 响应式布局优先用 CSS media query，不要根据首次渲染时的 `window.innerWidth` 返回不同树。\n- SSR 需要的 ID 使用 `useId`，不要在 render 中生成随机 ID。\n- 确保服务端和客户端首屏使用同一份数据快照，避免客户端首次渲染又读到另一份缓存。\n- 修正非法 HTML 嵌套。\n- `suppressHydrationWarning` 只用于已确认的小范围差异，它会隐藏警告，并不会修复结构或保证文本被正确更新。\n\n最实用的排查顺序通常是：**关扩展 → 看完整开发报错 → 保存 SSR Response → 查非法嵌套 → 二分组件 → 对比时间、环境判断和首屏数据**。",
+      "retrieved": [
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 744,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 746,
+          "title": "JWT Cookie 与 CSRF 防护"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 10.9953,
+      "answer_latency_seconds": 112.5036,
+      "total_latency_seconds": 123.4989,
+      "prompt_tokens": 353,
+      "completion_tokens": 3694,
+      "total_tokens": 4047,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "描述了如何定位 React hydration mismatch 的步骤",
+        "提供了具体的检查点和修复原则"
+      ],
+      "missing_points": [
+        "没有详细说明如何使用 `useId` 生成服务端需要的 ID"
+      ],
+      "critical_errors": [],
+      "reason": "回答提供了详细的排查步骤和修复原则，但缺少对 `useId` 的具体说明。",
+      "judge_latency_seconds": 17.0665,
+      "judge_prompt_tokens": 1071,
+      "judge_completion_tokens": 106
+    },
+    {
+      "id": "no-answer-kafka",
+      "query": "Kafka 分区副本如何选主并保证消息顺序？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "answer": "给定知识库条目未覆盖 Kafka 副本选举与顺序性，以下均为**模型补充（非知识库）**。\n\n## 1. 分区副本如何选主\n\nKafka 的副本机制是 **leader-follower**，不是每个分区都通过 Raft 投票选主：\n\n- 每个分区有多个副本，分布在不同 Broker 上。\n- 一个副本是 **Leader**，负责该分区的写入；其他副本是 **Follower**，持续从 Leader 拉取数据并复制。\n- **ISR（In-Sync Replicas）** 表示与 Leader 保持同步的副本集合。Follower 若长时间未跟上，会被移出 ISR。\n- 每个副本有 **LEO**（下一条待写入的位置）；**HW（高水位）** 表示 ISR 已共同复制到的位置，普通消费者默认只能读到 HW 之前的消息。\n\nLeader 故障时：\n\n1. **Controller** 检测 Broker/分区 Leader 失效。旧版本 Controller 依赖 ZooKeeper，新版本 KRaft 使用 Raft 元数据仲裁组；这只是控制面变化，分区数据复制仍是 leader-follower。\n2. Controller 从**存活的 ISR 副本**中选出新 Leader，并更新、传播分区元数据。\n3. Follower 借助 **Leader Epoch** 等机制截断不一致的日志，避免旧 Leader 恢复后造成脑裂或日志分叉。\n4. `preferred leader` 主要用于集群均衡和恢复初始 Leader 分布，不等于可以绕过 ISR 选主。\n\n如果 ISR 中没有存活副本：\n\n- 默认 `unclean.leader.election.enable=false`：分区暂时不可用，等待原 ISR 副本恢复。\n- 若开启非清洁选举：可从落后较多的非 ISR 副本选主，恢复可用性，但可能丢失消息。\n\n## 2. 如何避免“写入成功却丢消息”\n\n常见生产配置是：\n\n```properties\nreplication.factor=3\nmin.insync.replicas=2\nunclean.leader.election.enable=false\n```\n\n生产者：\n\n```properties\nacks=all\nenable.idempotence=true\n```\n\n其含义是：\n\n- `acks=all`：Leader 等待当前 ISR 副本确认，而不只是自己写盘成功。\n- `min.insync.replicas=2`：ISR 少于 2 个副本时拒绝写入，以可用性换取更明确的持久性保证。\n- 禁止非 ISR 副本选主，避免新 Leader 缺少此前已经提交的数据。\n\n这套机制仍应配合 Broker 刷盘、机架分布、监控 ISR 收缩等运维措施，不能只理解为“副本数是 3 就绝对不丢”。\n\n## 3. 消息顺序如何保证\n\n**Kafka 只保证单个分区内的顺序，不保证整个 Topic 的跨分区全局顺序。**\n\n单分区内，Leader 按日志顺序追加 Offset，Follower 按 Offset 复制，消费者也按 Offset 顺序获取消息。要维持业务顺序，还需注意：\n\n- **按 Key 分区**：同一订单、用户等使用相同 Key，使其进入同一分区。增加分区数可能改变 Key 到分区的映射，严格顺序场景需提前设计。\n- **避免生产重试重排**：推荐开启 `enable.idempotence=true`，通过生产者 ID 和序列号处理重试去重，并在单生产者会话、单分区内维持顺序。\n- 若不使用幂等生产者，保守做法是将 `max.in.flight.requests.per.connection=1`，避免多个在途批次因失败重试而先后颠倒，但吞吐会下降，且仍要处理重复消息。\n- **消费端按分区串行处理**：同一消费者组内，一个分区只会分配给组内一个消费者；但如果 `poll` 后交给线程池并发处理，业务完成顺序仍可能乱。需要按分区或按 Key 串行化。\n- **正确处理 Offset**：处理成功后再提交，重平衡和失败重试可能带来重复消费，因此消费逻辑仍应幂等。Kafka 的顺序保证不等于“只处理一次”。\n\n简言之：**选主靠 Controller + ISR，提交可见性靠 HW，持久性靠 `acks=all` 与 ISR 配置，顺序则靠单分区日志以及生产、消费两端共同约束。**",
+      "retrieved": [
+        {
+          "id": 797,
+          "title": "后台任务幂等键"
+        },
+        {
+          "id": 744,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 796,
+          "title": "消息队列与后台任务"
+        },
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 11.6505,
+      "answer_latency_seconds": 102.9934,
+      "total_latency_seconds": 114.6438,
+      "prompt_tokens": 361,
+      "completion_tokens": 3466,
+      "total_tokens": 3827,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "分区副本选主机制",
+        "消息顺序保证机制"
+      ],
+      "missing_points": [
+        "未提及如何通过配置确保分区均衡",
+        "未详细说明生产者幂等性对顺序的影响"
+      ],
+      "critical_errors": [
+        "未明确指出Kafka不保证跨分区顺序"
+      ],
+      "reason": "回答基本准确，但缺少部分关键点和细节。",
+      "judge_latency_seconds": 11.8397,
+      "judge_prompt_tokens": 1143,
+      "judge_completion_tokens": 112
+    },
+    {
+      "id": "no-answer-rust",
+      "query": "Rust 借用检查器如何解决悬垂引用？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "answer": "**模型补充（非知识库）**：本次提供的知识条目与 Rust 无关，以下为通用 Rust 技术说明。\n\nRust 通常不是“修复”悬垂引用，而是**在编译期拒绝无法证明引用始终有效的安全代码**。核心机制包括：\n\n1. **所有权**：值由所有者管理，所有者离开作用域后通常会被释放；值被借用时，不能随意移动或销毁。\n2. **借用规则**：同一时刻可以有多个不可变引用，或一个可变引用，但不能形成冲突的别名。这也避免了迭代、扩容等操作使已有引用失效。\n3. **生命周期检查**：引用不得比其指向的数据活得更久。函数签名中的生命周期标注用于描述输入、输出引用之间的关系，**不会延长值的实际寿命**。\n4. **非词法生命周期（NLL）**：借用通常在最后一次使用后结束，而不必持续到整个代码块结束，因此能通过检查的安全代码更多。\n\n例如，返回局部变量的引用会被拒绝：\n\n```rust\nfn bad<'a>() -> &'a String {\n    let s = String::from(\"hello\");\n    &s // 错误：函数返回后 s 被释放，调用者将得到悬垂引用\n}\n```\n\n可以直接返回所有权：\n\n```rust\nfn good() -> String {\n    String::from(\"hello\")\n}\n```\n\n如果确实要返回引用，应让它借用调用者提供、并且活得足够久的数据：\n\n```rust\nfn as_str(s: &String) -> &str {\n    s.as_str() // 返回引用的寿命受输入 s 约束\n}\n```\n\n借用检查器也会防止可能间接造成悬垂引用的操作。例如，持有 `Vec` 元素的引用时再 `push`，可能因重新分配内存使旧引用失效；只要该引用之后还会使用，编译器就会拒绝这次可冲突的可变借用。\n\n常见解决思路是：\n\n- 返回拥有值，如 `String`、`Vec<T>`，而不是局部值的引用；\n- 把所有者移到更外层，使其比所有引用活得更久；\n- 调整函数签名，让返回引用明确来源于某个输入；\n- 确实需要共享所有权时，使用 `Rc<T>` 或线程间的 `Arc<T>` 等拥有型句柄；\n- 跨线程借用可考虑 scoped threads，而不是随意要求 `'static`。\n\n最后，**不要随便加 `'static` 或用 `unsafe` 消除报错**：生命周期标注不能“续命”，原始指针和部分 `unsafe` 操作也不受完整借用检查保护，错误使用仍可能产生悬垂引用。",
+      "retrieved": [
+        {
+          "id": 761,
+          "title": "FastAPI 依赖注入"
+        },
+        {
+          "id": 741,
+          "title": "结构感知 RAG 切块"
+        },
+        {
+          "id": 742,
+          "title": "LangGraph 有界 Agent 循环"
+        },
+        {
+          "id": 774,
+          "title": "引用编号与回答忠实性"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 18.2454,
+      "answer_latency_seconds": 68.7921,
+      "total_latency_seconds": 87.0375,
+      "prompt_tokens": 353,
+      "completion_tokens": 2157,
+      "total_tokens": 2510,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "所有权",
+        "借用规则",
+        "生命周期检查",
+        "非词法生命周期（NLL）",
+        "悬垂引用的解决思路"
+      ],
+      "missing_points": [
+        "未提及 `Rc<T>` 和 `Arc<T>` 的使用场景"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本准确，涵盖了悬垂引用的主要解决方法，但缺少对 `Rc<T>` 和 `Arc<T>` 的提及。",
+      "judge_latency_seconds": 14.2624,
+      "judge_prompt_tokens": 746,
+      "judge_completion_tokens": 125
+    },
+    {
+      "id": "no-answer-graphql",
+      "query": "GraphQL 如何避免嵌套解析器造成 N+1？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "answer": "本质与 ORM 的 N+1 相同：先查出 N 个 `User`，随后每个 `User.posts` 解析器又单独查一次数据库，形成 `1 + N` 次查询。ORM 层可以通过 `selectinload`、join 或批量查询减少数据库往返。[知识#765]\n\n以下 GraphQL 的具体落地方式为**模型补充（非知识库）**。\n\n### 1. 首选方案：请求级 DataLoader，批量加载并缓存\n\nDataLoader 会把同一批字段解析中的多次 `load(user.id)` 合并成一次批量查询：\n\n```ts\n// 每个请求创建一套 loaders，不要使用全局单例\nfunction createLoaders(db) {\n  return {\n    postsByUserId: new DataLoader(async (userIds) => {\n      const posts = await db.post.findMany({\n        where: { userId: { in: userIds } },\n      });\n\n      const grouped = new Map();\n      for (const post of posts) {\n        const list = grouped.get(post.userId) ?? [];\n        list.push(post);\n        grouped.set(post.userId, list);\n      }\n\n      // 必须与输入 keys 等长、同序；没有数据时返回空数组\n      return userIds.map((id) => grouped.get(id) ?? []);\n    }),\n  };\n}\n\nconst resolvers = {\n  Query: {\n    users: (_parent, _args, ctx) => ctx.db.user.findMany(),\n  },\n  User: {\n    // 不再直接查数据库\n    posts: (user, _args, ctx) =>\n      ctx.loaders.postsByUserId.load(user.id),\n  },\n};\n```\n\n于是 `users { posts { title } }` 通常变成：\n\n```sql\nSELECT * FROM user;\nSELECT * FROM post WHERE user_id IN (...);\n```\n\n即从 `1 + N` 降为通常两次查询；DataLoader 的请求内缓存还能避免相同 key 被重复加载。\n\n### 2. 也可以按查询树在父解析器预取\n\n通过 `GraphQLResolveInfo` 检查客户端是否选择了 `posts`、`comments` 等字段，再在父查询中预取关联数据，嵌套解析器只读取已加载的数据：\n\n- 集合关联通常优先考虑 `selectinload` 或显式批量查询。\n- join 适合部分一对一关联或需要联表过滤的场景；对一对多集合直接 join，要注意行数膨胀、重复数据以及分页偏移错误。\n- 不必预取客户端没有请求的关联，否则可能把 N+1 换成过度查询。\n\n### 3. 实践中的关键注意事项\n\n- **Loader 按请求创建**：避免跨请求缓存用户数据、权限结果或数据库事务状态。\n- **缓存 key 必须完整**：租户、权限、语言以及 `status` 等过滤参数若影响结果，就应体现在 key 中，或拆成不同 loader。\n- **带参数的字段要谨慎**：例如 `posts(first: 10, status: \"PUBLISHED\")` 不能简单与无参数的 `posts` 共用同一个 `userId` 缓存。\n- **批量函数保持顺序**：返回值必须与输入 keys 对齐，不能把数据库返回顺序直接当作结果顺序。\n- **DataLoader 不是查询量限制器**：它减少数据库往返，但不阻止过深查询或超大批量。仍应配置分页、查询深度/复杂度限制，并监控每个请求的 SQL 数量和 batch 大小。\n\n简而言之：**默认用请求级 DataLoader 解决嵌套解析器合批；性能关键且查询结构可预判时，再结合 ORM 预取；同时用分页和复杂度限制兜底。**",
+      "retrieved": [
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 742,
+          "title": "LangGraph 有界 Agent 循环"
+        },
+        {
+          "id": 761,
+          "title": "FastAPI 依赖注入"
+        },
+        {
+          "id": 751,
+          "title": "Embedding 与关键词混合检索"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 16.2869,
+      "answer_latency_seconds": 62.696,
+      "total_latency_seconds": 78.9829,
+      "prompt_tokens": 356,
+      "completion_tokens": 2222,
+      "total_tokens": 2578,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "解释了 N+1 问题与 GraphQL 的关系",
+        "提供了 DataLoader 的解决方案",
+        "提到了预取关联数据的方法",
+        "指出了实践中的注意事项"
+      ],
+      "missing_points": [
+        "未提及其他避免 N+1 的方法，如使用缓存或优化数据库查询"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本正确，但可以更全面地涵盖所有可能的解决方案。",
+      "judge_latency_seconds": 11.3235,
+      "judge_prompt_tokens": 983,
+      "judge_completion_tokens": 120
+    },
+    {
+      "id": "no-answer-terraform",
+      "query": "Terraform state 锁冲突应该如何排查？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "answer": "知识库中没有 Terraform state 锁的专项排查条目，以下主体为**模型补充（非知识库）**。\n\n核心原则：**先确认锁是否仍被真实操作持有，再决定是否解锁；不要一看到冲突就直接 `force-unlock`。**\n\n### 1. 保存完整报错，提取锁信息\n\n重点记录：\n\n- `Lock ID`\n- `Operation`：通常是 `Plan` 或 `Apply`\n- `Who`：发起操作的用户、主机或 CI 实例\n- `Created`：加锁时间\n- `Path`：对应的 state 路径\n- 当前 workspace、backend 配置、代码目录及 CI Job ID\n\n同时区分两类问题：\n\n- **明确的锁竞争**：已有锁记录，通常报 `Error acquiring the state lock`。\n- **权限或后端异常**：如 403、凭证失效、DynamoDB/S3 不可访问，这不一定是锁冲突，应先修复 backend 访问问题。\n\n### 2. 找出真正的持锁者\n\n依次检查：\n\n1. 本机或其他终端是否仍有 `plan/apply` 进程。\n2. CI/CD 中是否有正在运行、卡住或实际尚未退出的任务。\n3. 是否同时运行了定时漂移检测、自动 apply、灾备脚本等。\n4. Terraform Cloud/Enterprise 中是否有正在运行或排队的 run。\n5. 是否有不同目录、不同 workspace，甚至不同流水线最终指向**同一个 state key**。\n\n注意：CI 页面显示超时，不代表远端 Terraform 进程已经停止；容器被强杀或网络中断，则容易留下陈旧锁。\n\n### 3. 根据持锁状态处理\n\n**锁仍有效：**\n\n- 优先等待原操作完成，或通过平台正常取消 run。\n- 可适当使用 `terraform plan/apply -lock-timeout=5m` 等待锁释放。\n- `-lock-timeout` 只是延长等待时间，**不会清理陈旧锁，也不能解决无限期卡住的原操作**。\n\n**确认是陈旧锁：**\n\n必须同时确认原进程或 run 已结束、没有另一个操作正在写 state，不能仅凭“锁时间很久”判断。\n\n先备份 state，然后在**相同 backend 配置、凭证和 workspace**下执行：\n\n```bash\nterraform state pull > \"tfstate-backup-$(date +%Y%m%d%H%M%S).json\"\nterraform force-unlock -force '<报错中的 Lock ID>'\n```\n\n注意：\n\n- 参数是 **Lock ID**，不是 state 文件路径。\n- `force-unlock` **只释放锁，不会终止仍在运行的 Terraform 进程**。若判断错误，可能造成两个操作并发写 state。\n- S3 后端需根据当前配置检查 DynamoDB 锁或 S3 lockfile；不要随意删除锁表、锁表记录或 state 对象。\n- Terraform Cloud/Enterprise 优先取消对应 run，或按平台的管理员解锁流程处理。\n- 不建议用 `apply -lock=false` 绕过问题。\n\n如果 `force-unlock` 失败，重点检查 workspace 是否选错、backend 初始化配置是否一致、凭证和区域是否正确，以及 Lock ID 是否完整复制。\n\n### 4. 解锁后先验证，不要立即重跑 apply\n\n检查：\n\n```bash\nterraform plan\n```\n\n如果上次 apply 中途崩溃，部分资源可能已经变更。应结合 `plan`、state 备份和云环境中的实际资源进行核对。`force-unlock` 不会修复 state 损坏，也不会自动回滚已经完成的资源变更。\n\n### 5. 预防再次发生\n\n- 对同一 state/workspace 的 CI 任务做串行化，尤其是 apply；重试前先确认上一个 Job 是否仍在运行。\n- 不要通过取消锁机制来提高并发。\n- 按环境或系统合理拆分 state，减少争用和故障影响范围。\n- 开启后端 state 版本管理与备份，例如 S3 Versioning。\n- 监控长时间运行的 apply、陈旧锁和异常退出的 CI 任务。\n\n如果锁冲突来自你们自己的后台任务超时重试，可借鉴幂等键、唯一约束和阶段状态的思路，让重复投递返回已有处理结果，而不是重复启动 apply [知识#797]。",
+      "retrieved": [
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 797,
+          "title": "后台任务幂等键"
+        },
+        {
+          "id": 752,
+          "title": "入库任务状态与页面恢复"
+        },
+        {
+          "id": 792,
+          "title": "认证接口限流"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 13.5865,
+      "answer_latency_seconds": 106.0516,
+      "total_latency_seconds": 119.6381,
+      "prompt_tokens": 340,
+      "completion_tokens": 3532,
+      "total_tokens": 3872,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "明确指出知识库不足",
+        "提供了排查锁冲突的详细步骤",
+        "强调了不要随意使用 force-unlock",
+        "建议了预防措施"
+      ],
+      "missing_points": [
+        "未提及如何处理 Terraform Cloud/Enterprise 中的锁冲突",
+        "未具体说明如何在 CI/CD 环境中进行串行化"
+      ],
+      "critical_errors": [],
+      "reason": "回答详细且正确，但缺少特定场景的处理说明",
+      "judge_latency_seconds": 17.0234,
+      "judge_prompt_tokens": 1106,
+      "judge_completion_tokens": 129
+    },
+    {
+      "id": "no-answer-swiftui",
+      "query": "SwiftUI 状态更新为什么会在主线程外触发崩溃？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "answer": "所给知识未涉及 SwiftUI，以下为**模型补充（非知识库）**。\n\n核心原因是：**SwiftUI 的 UI 状态及其驱动的视图更新流程按主线程／主 Actor 隔离使用，而后台状态写入不会自动切换线程。**\n\n状态写入并不只是修改一个变量，还可能同步触发：\n\n- `@Published` 发出 `objectWillChange`，使依赖该对象的视图失效；\n- `@State`、`@Binding` 等驱动视图依赖更新、事务和动画；\n- 后续的布局、渲染，以及与 UIKit/AppKit 对象的交互。\n\n如果后台线程写入状态，同时主线程正在读取状态、布局或渲染，就可能产生**数据竞争、内部状态不一致，或在后台访问仅限主线程的 UI 对象**，最终表现为偶发崩溃、`EXC_BAD_ACCESS`、界面异常等。崩溃位置也可能离真正的后台写入很远。\n\n需要注意：**后台更新并不保证每次都会立即崩溃**。有时只会出现类似警告：\n\n```text\nPublishing changes from background threads is not allowed\n```\n\n这条警告通常说明某个 `ObservableObject` 的 `@Published` 属性在后台线程被修改；`ObservableObject` 和 `@Published` 本身不会替你切回主线程。\n\n### 常见修复\n\n**Combine：在更新 UI 状态前切换队列**\n\n```swift\nservice.publisher\n    .receive(on: DispatchQueue.main)\n    .sink { [weak self] value in\n        self?.value = value   // value 是 @Published 属性\n    }\n    .store(in: &cancellables)\n```\n\n**GCD：计算留在后台，状态写回主线程**\n\n```swift\nDispatchQueue.global().async {\n    let result = makeResult()\n\n    DispatchQueue.main.async {\n        model.result = result\n    }\n}\n```\n\n**Swift Concurrency：用 `MainActor` 隔离 ViewModel**\n\n```swift\n@MainActor\nfinal class Model: ObservableObject {\n    @Published var result = \"\"\n\n    func apply(_ value: String) {\n        result = value\n    }\n}\n```\n\n后台任务完成后通过 `await model.apply(value)` 或 `await MainActor.run { ... }` 更新状态。耗时计算仍应放在后台，避免把整个 ViewModel 标成 `@MainActor` 后顺带阻塞主线程。\n\n排查时可开启 **Main Thread Checker**，必要时使用 **Thread Sanitizer**，重点检查 `DispatchQueue.global`、`Task.detached`、Combine 的 `sink`、网络或系统代理回调等位置。\n\n另外，`Modifying state during view update` 通常属于“视图更新过程中又修改状态”的时序问题，**即使都在主线程也可能出现**，不能仅靠切换主线程解决。",
+      "retrieved": [
+        {
+          "id": 743,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 752,
+          "title": "入库任务状态与页面恢复"
+        },
+        {
+          "id": 744,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 742,
+          "title": "LangGraph 有界 Agent 循环"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 10.736,
+      "answer_latency_seconds": 66.7007,
+      "total_latency_seconds": 77.4367,
+      "prompt_tokens": 349,
+      "completion_tokens": 2161,
+      "total_tokens": 2510,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "解释了主线程和后台线程在 SwiftUI 中的区别",
+        "说明了状态更新必须在主线程进行的原因",
+        "提供了几种常见的修复方法"
+      ],
+      "missing_points": [
+        "未提及 `@MainActor` 的使用场景和限制"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本准确，但未提及 `@MainActor` 的使用，这在现代 SwiftUI 中是一个重要的知识点。",
+      "judge_latency_seconds": 10.3006,
+      "judge_prompt_tokens": 772,
+      "judge_completion_tokens": 120
+    },
+    {
+      "id": "no-answer-prometheus",
+      "query": "Prometheus histogram 的 bucket 应该如何设计？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "answer": "给出的知识条目与本题无关，以下内容为**模型补充（非知识库）**。\n\nPrometheus histogram 的 bucket 没有通用最优值，核心原则是：**围绕业务分布和 SLO 设计，而不是单纯使用等宽桶或默认桶。**\n\n## 1. 先明确观测目标\n\n设计前先确定：\n\n- 指标单位：延迟通常用秒，大小通常用字节。\n- 正常分布：p50、p95、p99 大概在什么范围。\n- SLO：例如“99% 请求在 200ms 内完成”。\n- 异常范围：超时是 1s、2s 还是 30s。\n- 精度需求：是否需要区分 210ms 和 300ms。\n\n`histogram_quantile()` 会在桶内做插值估算，因此**桶越宽，分位数误差通常越大**。如果 p99 落在 `0.2～1s` 的桶里，就很难准确判断它究竟是 250ms 还是 800ms。\n\n## 2. 推荐的布局方式\n\n一个实用布局是：\n\n1. **低端保留少量桶**：能观察 p50 和正常请求。\n2. **SLO 附近加密**：在 SLO 边界放置明确的桶，例如 `le=\"0.2\"`。\n3. **尾部逐渐放宽**：覆盖超时和异常慢请求，不必对极端值无限细分。\n4. **保留 `+Inf`**：Prometheus 会自动提供，用于统计所有观测。\n\n通常 **8～15 个有限桶**已经可以兼顾精度和成本，但不是硬性限制。\n\n例如，一个正常延迟约 20～100ms、SLO 为 p99 < 200ms、超时约 2s 的 API，可以从下面的配置开始：\n\n```go\nprometheus.HistogramOpts{\n    Name:    \"http_request_duration_seconds\",\n    Help:    \"HTTP request latency in seconds.\",\n    Buckets: []float64{\n        0.005, 0.01, 0.025, 0.05,\n        0.1, 0.2, 0.35, 0.5,\n        0.75, 1, 1.5, 2,\n    },\n}\n```\n\n这里 `0.2` 对应 SLO，`0.2～0.75` 较密集，用于分析接近或超过 SLO 的请求。如果还需要区分“超过 2s”和“超过 10s”，应继续增加尾部桶。\n\n对于跨越多个数量级、没有明确 SLO 的指标，例如对象大小、任务执行时间，可以使用指数桶：\n\n```go\nprometheus.ExponentialBuckets(0.001, 2, 15)\n```\n\n但指数增长过快可能导致 SLO 附近过宽，因此延迟 SLO 场景通常更适合手工定制。\n\n## 3. 查询和告警注意事项\n\n计算 p99 时，应当先 `rate()`，再按 `le` 聚合：\n\n```promql\nhistogram_quantile(\n  0.99,\n  sum by (le) (\n    rate(http_request_duration_seconds_bucket{job=\"api\"}[5m])\n  )\n)\n```\n\n注意：\n\n- 不要直接对未 `rate()` 的累计 counter 求分位数。\n- 不要对各实例的 p99 再求平均。\n- 聚合时必须保留 `le`；需要按任务区分时可使用 `sum by (job, le)`。\n- 若 SLO 是“请求延迟不超过 200ms 的比例”，除了看 p99，还可以直接用 `le=\"0.2\"` 的桶计算达标比例，通常更直观。\n\n## 4. 控制成本与基数\n\n经典 histogram 中，每个标签组合若有 `N` 个有限桶，大约会产生：\n\n- `N + 1` 个 `_bucket` 序列，包含 `+Inf`\n- 1 个 `_sum`\n- 1 个 `_count`\n\n因此，桶数量和标签基数会相乘。应避免把用户 ID、请求 ID、原始 URL 等放进标签；路径标签也应先归一化，例如 `/users/:id`。\n\n另外：\n\n- 不同用途的指标分别设计桶：HTTP、数据库、消息消费、批处理不应强行共用一套。\n- 桶配置尽量保持稳定；查询跨越配置变更时间点时要谨慎。\n- 不必用大量桶覆盖理论最大值，但要认识到：如果尾部都进入最高桶，分位数只能反映其超过了某个范围，无法准确区分更严重的尾部。\n- 若客户端、Prometheus 及远端存储链路都支持，可评估 **native histogram**，减少手工桶配置的依赖，但需先确认查询、recording rule 和下游系统的兼容性。\n\n**实践上，先用生产数据估计分布，以 SLO 为中心定制一版桶，再通过分位数误差和序列成本迭代，比直接照抄默认桶更可靠。**",
+      "retrieved": [
+        {
+          "id": 778,
+          "title": "上下文 Token 预算"
+        },
+        {
+          "id": 792,
+          "title": "认证接口限流"
+        },
+        {
+          "id": 745,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 765,
+          "title": "ORM 的 N+1 查询问题"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 11.2012,
+      "answer_latency_seconds": 200.4056,
+      "total_latency_seconds": 211.6068,
+      "prompt_tokens": 362,
+      "completion_tokens": 2535,
+      "total_tokens": 2897,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "bucket设计原则",
+        "业务分布和SLO的重要性",
+        "桶的设计步骤",
+        "推荐的布局方式",
+        "查询和告警注意事项",
+        "成本与基数控制"
+      ],
+      "missing_points": [
+        "没有具体提及指数桶的使用场景和限制"
+      ],
+      "critical_errors": [],
+      "reason": "回答覆盖了主要设计原则和实践建议，但缺少对指数桶使用场景的具体说明。",
+      "judge_latency_seconds": 3.4569,
+      "judge_prompt_tokens": 1307,
+      "judge_completion_tokens": 121
+    },
+    {
+      "id": "no-answer-pkce",
+      "query": "OAuth PKCE 如何防止授权码被截获后重放？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "answer": "**模型补充（非知识库）：**\n\nPKCE 的核心是：**给授权码绑定一个只有本次登录发起者掌握的秘密**，让“拿到授权码”不等于“能用它换令牌”。\n\n### 工作流程\n\n1. 客户端为每次授权生成高熵随机数 `code_verifier`，并计算：\n   ```text\n   code_challenge = BASE64URL(SHA256(code_verifier))\n   code_challenge_method = S256\n   ```\n2. 发起授权请求时，只发送 `code_challenge`，不发送 `code_verifier`。\n3. 授权服务器签发授权码，并将该授权码与 `code_challenge`、客户端及重定向 URI 等信息绑定。\n4. 客户端用授权码换令牌时，同时提交原始的 `code_verifier`。\n5. 授权服务器重新计算其 SHA-256 挑战值，与之前绑定的值比较；一致才签发令牌。\n\n### 为什么截获者无法重放\n\n假设攻击者截获了授权码：\n\n- 直接重放授权码、不提供 `code_verifier`：校验失败。\n- 自己生成一个 `code_verifier`：与原授权码绑定的挑战值不匹配。\n- 根据截获的 `code_challenge` 反推原值：对于足够随机的 verifier 和 SHA-256，实际不可行。\n- 授权码被合法客户端消费后再重放：还应由授权服务器的**一次性使用**机制拒绝。\n\n因此，即使移动端的自定义 URL Scheme 被恶意应用抢注、授权码在重定向时被截获，攻击者通常仍无法完成换令牌这一步。\n\n### PKCE 的边界\n\nPKCE 主要防止的是**授权码截获后的兑换**，不能单独解决所有重放问题，仍需配合：\n\n- 全程 HTTPS，严格校验 `redirect_uri`；\n- 授权码短期有效且只能使用一次；\n- 使用 `state` 防授权流程中的 CSRF，OIDC 场景按需使用 `nonce`；\n- 优先使用 `S256`，不要使用 `plain`，并为每次授权生成新的 verifier；\n- 妥善保护 `code_verifier`。\n\n如果攻击者连 `code_verifier` 也能窃取，例如设备已沦陷或令牌端点通信失去 TLS 保护，PKCE 就无法再提供这层防护。",
+      "retrieved": [
+        {
+          "id": 746,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 766,
+          "title": "访问令牌与刷新令牌"
+        },
+        {
+          "id": 792,
+          "title": "认证接口限流"
+        },
+        {
+          "id": 767,
+          "title": "接口幂等与重复请求"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 25.9484,
+      "answer_latency_seconds": 44.4869,
+      "total_latency_seconds": 70.4353,
+      "prompt_tokens": 350,
+      "completion_tokens": 1434,
+      "total_tokens": 1784,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "PKCE 的核心机制",
+        "PKCE 的工作流程",
+        "为什么截获者无法重放",
+        "PKCE 的边界"
+      ],
+      "missing_points": [
+        "未提及 HTTPS 的重要性",
+        "未提及 `state` 和 `nonce` 的使用"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本准确，但缺少对 HTTPS 和 `state`/`nonce` 的强调。",
+      "judge_latency_seconds": 3.3192,
+      "judge_prompt_tokens": 703,
+      "judge_completion_tokens": 120
+    },
+    {
+      "id": "no-answer-gradient-boosting",
+      "query": "梯度提升树如何通过残差拟合降低偏差？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "answer": "**模型补充（非知识库）：**\n\n梯度提升树（GBDT）的核心是：**用一串弱学习器逐步修正当前模型的系统性误差**。在平方损失回归中，这个误差正好表现为残差，因此常说“每棵新树拟合上一轮的残差”。\n\n### 1. 模型采用加法形式逐步更新\n\n设当前模型为 \\(F_{m-1}(x)\\)，第 \\(m\\) 轮加入一棵新树 \\(h_m(x)\\)：\n\n\\[\nF_m(x)=F_{m-1}(x)+\\nu h_m(x)\n\\]\n\n其中 \\(\\nu\\) 是学习率，用来限制每棵树的修正幅度。\n\n### 2. 平方损失下，残差就是负梯度\n\n取损失函数：\n\n\\[\nL(y,F)=\\frac12(y-F)^2\n\\]\n\n其关于预测值 \\(F\\) 的负梯度为：\n\n\\[\n-\\frac{\\partial L(y,F)}{\\partial F}=y-F\n\\]\n\n因此对每个样本计算：\n\n\\[\nr_i=y_i-F_{m-1}(x_i)\n\\]\n\n再用新树学习映射 \\(x_i\\rightarrow r_i\\)。新树并不是重新预测完整的 \\(y_i\\)，而是预测“当前模型还差多少、在哪些样本区域差得有规律”。\n\n例如，某类样本总是被当前模型低估，残差会持续为正；新树若识别出这一区域，就会给出正向修正，从而减少这种系统性低估。\n\n### 3. 为什么这样能降低偏差\n\n单棵浅树表达能力有限，可能无法刻画非线性、特征交互或局部差异，因而偏差较高。GBDT 通过不断添加修正项：\n\n- 保留已有模型已经学到的结构；\n- 让后续树重点学习尚未解释的结构；\n- 在函数空间中沿损失的负梯度方向逐步逼近目标函数。\n\n所以它不是简单“把误差越减越小”，而是**逐步扩展模型的有效表达能力**。在步长合适、树结构合理时，这一过程能持续降低经验损失，尤其改善弱学习器因表达能力不足造成的系统性误差。\n\n### 4. 一般损失下，更准确的说法是“拟合伪残差”\n\n并非所有 GBDT 都直接拟合 \\(y-\\hat y\\)。对一般损失函数，每轮拟合的是：\n\n\\[\nr_{im}=\n-\\left[\n\\frac{\\partial L(y_i,F(x_i))}\n{\\partial F(x_i)}\n\\right]_{F=F_{m-1}}\n\\]\n\n它称为**负梯度或伪残差**。例如在分类中，通常是在 log-odds 等得分空间中更新，而不是直接对类别标签做普通残差回归。叶节点的输出值还可能根据原损失单独优化，并非简单取残差均值。\n\n### 5. 降低偏差不等于一定提升泛化\n\n- **学习率较小、树数量适中**：通常能更平稳地逼近目标，降低欠拟合风险。\n- **树过深或迭代过多**：可能把残差中的噪声也当成规律，转为过拟合、增大方差。\n- **残差已主要是不规则噪声**：继续拟合通常没有收益。\n\n简而言之：**残差拟合告诉下一棵树“当前模型在哪里、以什么方向出错”，加法更新则把这些可学习的系统性误差逐步补齐，因此 GBDT 主要用于降低偏差；这与随机森林通过多棵树平均来主要降低方差有所不同。**",
+      "retrieved": [
+        {
+          "id": 777,
+          "title": "模型 temperature 参数"
+        },
+        {
+          "id": 751,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 742,
+          "title": "LangGraph 有界 Agent 循环"
+        },
+        {
+          "id": 753,
+          "title": "错题本记录与评分"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 22.6799,
+      "answer_latency_seconds": 47.9132,
+      "total_latency_seconds": 70.5931,
+      "prompt_tokens": 332,
+      "completion_tokens": 1581,
+      "total_tokens": 1913,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 95,
+      "covered_points": [
+        "梯度提升树的核心思想",
+        "加法形式逐步更新模型",
+        "残差在平方损失下的定义",
+        "为什么残差拟合能降低偏差",
+        "一般损失下的伪残差概念",
+        "GBDT降低偏差的机制"
+      ],
+      "missing_points": [
+        "未提及GBDT与随机森林的区别"
+      ],
+      "critical_errors": [],
+      "reason": "回答全面准确，但未提及GBDT与随机森林的主要区别。",
+      "judge_latency_seconds": 3.2833,
+      "judge_prompt_tokens": 934,
+      "judge_completion_tokens": 129
+    },
+    {
+      "id": "no-answer-webassembly",
+      "query": "WebAssembly 如何处理线性内存越界？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "answer": "所给知识条目未涉及 WebAssembly，以下为**模型补充（非知识库）**。\n\nWebAssembly 对线性内存越界采用 **运行时边界检查 + trap（陷阱）**，不会自动扩容，也不会返回空值。\n\n设当前内存大小为 `页数 × 65536` 字节。一次访问的有效地址为：\n\n```text\nea = 动态地址 + 指令中的静态 offset\n```\n\n对于 `N` 字节的 load/store，只有整个区间 `[ea, ea + N)` 都位于当前线性内存内，访问才合法。否则会：\n\n- 产生 trap，该次越界访问不会作为正常读写完成；\n- 在 JavaScript 宿主中通常表现为 `WebAssembly.RuntimeError`，常见错误信息是 `memory access out of bounds`；\n- 不依赖具体实现方式：引擎可以使用显式边界检查，也可以使用 guard page、信号处理等机制，但对外语义相同。\n\n需要注意三个边界：\n\n1. **只保护线性内存边界，不保护对象边界**  \n   C/C++ 数组或指针越界后，如果地址仍落在已分配的线性内存内，Wasm 不会检测到，可能破坏同一实例中的堆、栈或其他数据。Wasm 沙箱主要防止其越界访问宿主及其他实例的内存，并不会自动消除源语言的内存安全问题。\n\n2. **trap 不等于事务回滚**  \n   此前的内存写入、全局变量修改等不会自动撤销。宿主虽然可以捕获异常，但实例状态可能已经不一致，通常应终止本次计算或重建实例，而不是直接继续执行。\n\n3. **越界访问不会自动触发 `memory.grow`**  \n   扩容需要显式执行；成功时返回旧页数，失败时返回 `-1`。另外，直接通过 JS `TypedArray` 访问 `memory.buffer` 遵循 JavaScript 的越界规则，并不等同于 Wasm load/store 的 trap 行为。\n\n简言之：**跨出 linear memory 会 trap；只在 linear memory 内跨出某个对象，Wasm 通常不会检测。**",
+      "retrieved": [
+        {
+          "id": 788,
+          "title": "WebSocket 双向通信"
+        },
+        {
+          "id": 742,
+          "title": "LangGraph 有界 Agent 循环"
+        },
+        {
+          "id": 754,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 770,
+          "title": "切块重叠窗口"
+        }
+      ],
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "retrieval_latency_seconds": 19.6311,
+      "answer_latency_seconds": 94.5649,
+      "total_latency_seconds": 114.196,
+      "prompt_tokens": 344,
+      "completion_tokens": 3264,
+      "total_tokens": 3608,
+      "finish_reason": "stop",
+      "truncated": false,
+      "correct": true,
+      "score": 85,
+      "covered_points": [
+        "WebAssembly 对线性内存越界的处理方式",
+        "trap 机制",
+        "内存访问合法性检查",
+        "trap 的表现形式",
+        "边界保护范围",
+        "trap 不等于事务回滚",
+        "memory.grow 的使用"
+      ],
+      "missing_points": [
+        "未提及 WebAssembly 的内存模型和线性内存的概念"
+      ],
+      "critical_errors": [],
+      "reason": "回答基本准确，但缺乏对 WebAssembly 内存模型的解释。",
+      "judge_latency_seconds": 3.3381,
+      "judge_prompt_tokens": 634,
+      "judge_completion_tokens": 132
+    }
+  ]
+}

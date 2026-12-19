@@ -1,80 +1,128 @@
 {
-  "generated_at": "2026-12-02T05:25:02.599925+00:00",
-  "mode_requested": "auto",
-  "mode_actual": "keyword_fallback",
-  "embedding_error": "Client error '404 Not Found' for url 'https://ws-13a0yao6265rtqe9.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/embeddings'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404",
-  "knowledge_count": 18,
-  "case_count": 23,
-  "answerable_case_count": 21,
+  "generated_at": "2026-12-17T13:12:54.912391+00:00",
+  "mode_requested": "embedding",
+  "mode_actual": "embedding",
+  "embedding_error": null,
+  "knowledge_count": 60,
+  "case_count": 75,
+  "answerable_case_count": 64,
   "metrics": {
+    "hit_at_3": 1.0,
+    "recall_at_3": 0.9518,
+    "precision_at_3": 0.3385,
+    "ndcg_at_3": 0.9481,
+    "mrr_at_3": 0.9766,
     "hit_at_4": 1.0,
-    "recall_at_4": 0.9683,
-    "precision_at_4": 0.2738,
-    "mrr": 0.9444,
-    "ndcg_at_4": 0.9333,
-    "latency_p50_seconds": 0.0067,
-    "latency_p95_seconds": 0.0143
+    "recall_at_4": 0.9622,
+    "precision_at_4": 0.2617,
+    "mrr_at_4": 0.9766,
+    "ndcg_at_4": 0.9545,
+    "latency_p50_seconds": 0.4142,
+    "latency_p95_seconds": 0.4389
   },
   "isolation": {
     "passed": true,
     "violations": []
   },
   "unanswerable": {
-    "returned_items": 2,
-    "case_count": 2,
+    "returned_items": 11,
+    "case_count": 11,
     "note": "当前检索层没有相关度阈值，因此无答案问题仍会返回 Top-K 候选。"
   },
   "tag_breakdown": {
     "direct": {
-      "count": 14,
+      "count": 46,
+      "hit_at_3": 1.0,
       "hit_at_4": 1.0
     },
     "mysql": {
-      "count": 4,
+      "count": 10,
+      "hit_at_3": 1.0,
       "hit_at_4": 1.0
     },
     "paraphrase": {
-      "count": 5,
+      "count": 13,
+      "hit_at_3": 1.0,
       "hit_at_4": 1.0
     },
     "rag": {
-      "count": 2,
+      "count": 12,
+      "hit_at_3": 1.0,
       "hit_at_4": 1.0
     },
     "agent": {
-      "count": 6,
+      "count": 9,
+      "hit_at_3": 1.0,
       "hit_at_4": 1.0
     },
     "safety": {
-      "count": 3,
+      "count": 4,
+      "hit_at_3": 1.0,
       "hit_at_4": 1.0
     },
     "infrastructure": {
-      "count": 2,
+      "count": 4,
+      "hit_at_3": 1.0,
       "hit_at_4": 1.0
     },
     "security": {
-      "count": 3,
+      "count": 7,
+      "hit_at_3": 1.0,
       "hit_at_4": 1.0
     },
     "backend": {
-      "count": 1,
+      "count": 10,
+      "hit_at_3": 1.0,
       "hit_at_4": 1.0
     },
     "ingestion": {
       "count": 1,
+      "hit_at_3": 1.0,
       "hit_at_4": 1.0
     },
     "fallback": {
       "count": 1,
+      "hit_at_3": 1.0,
       "hit_at_4": 1.0
     },
     "reliability": {
-      "count": 1,
+      "count": 3,
+      "hit_at_3": 1.0,
       "hit_at_4": 1.0
     },
     "multi": {
+      "count": 5,
+      "hit_at_3": 1.0,
+      "hit_at_4": 1.0
+    },
+    "python": {
       "count": 2,
+      "hit_at_3": 1.0,
+      "hit_at_4": 1.0
+    },
+    "database": {
+      "count": 5,
+      "hit_at_3": 1.0,
+      "hit_at_4": 1.0
+    },
+    "evaluation": {
+      "count": 2,
+      "hit_at_3": 1.0,
+      "hit_at_4": 1.0
+    },
+    "llm": {
+      "count": 1,
+      "hit_at_3": 1.0,
+      "hit_at_4": 1.0
+    },
+    "token": {
+      "count": 1,
+      "hit_at_3": 1.0,
+      "hit_at_4": 1.0
+    },
+    "devops": {
+      "count": 1,
+      "hit_at_3": 1.0,
       "hit_at_4": 1.0
     }
   },
@@ -95,33 +143,43 @@
         "mysql"
       ],
       "gold_ids": [
-        257
+        487
       ],
       "retrieved": [
         {
-          "id": 257,
+          "id": 487,
           "title": "MySQL MVCC 如何实现一致性读"
         },
         {
-          "id": 263,
-          "title": "向量数据库的适用场景"
+          "id": 533,
+          "title": "redo、undo 与 binlog"
         },
         {
-          "id": 262,
-          "title": "Redis 支持多实例任务和 SSE"
+          "id": 531,
+          "title": "事务隔离级别"
         },
         {
-          "id": 264,
-          "title": "JWT Cookie 与 CSRF 防护"
+          "id": 532,
+          "title": "MySQL 间隙锁与幻读"
         }
       ],
       "retrieved_ids": [
-        257,
-        263,
-        262,
-        264
+        487,
+        533,
+        531,
+        532
       ],
-      "latency_seconds": 0.0363,
+      "latency_seconds": 0.3934,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -143,33 +201,43 @@
         "mysql"
       ],
       "gold_ids": [
-        257
+        487
       ],
       "retrieved": [
         {
-          "id": 257,
+          "id": 487,
           "title": "MySQL MVCC 如何实现一致性读"
         },
         {
-          "id": 262,
-          "title": "Redis 支持多实例任务和 SSE"
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
         },
         {
-          "id": 273,
-          "title": "Agent 工具权限分级"
+          "id": 531,
+          "title": "事务隔离级别"
         },
         {
-          "id": 258,
-          "title": "联合索引的最左前缀原则"
+          "id": 532,
+          "title": "MySQL 间隙锁与幻读"
         }
       ],
       "retrieved_ids": [
-        257,
-        262,
-        273,
-        258
+        487,
+        513,
+        531,
+        532
       ],
-      "latency_seconds": 0.0143,
+      "latency_seconds": 0.3875,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -192,33 +260,43 @@
         "mysql"
       ],
       "gold_ids": [
-        258
+        488
       ],
       "retrieved": [
         {
-          "id": 258,
+          "id": 488,
           "title": "联合索引的最左前缀原则"
         },
         {
-          "id": 268,
-          "title": "知识库用户隔离"
+          "id": 529,
+          "title": "MySQL 覆盖索引与回表"
         },
         {
-          "id": 269,
-          "title": "Embedding 与关键词混合检索"
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
         },
         {
-          "id": 257,
-          "title": "MySQL MVCC 如何实现一致性读"
+          "id": 534,
+          "title": "MySQL EXPLAIN 执行计划"
         }
       ],
       "retrieved_ids": [
-        258,
-        268,
-        269,
-        257
+        488,
+        529,
+        513,
+        534
       ],
-      "latency_seconds": 0.0103,
+      "latency_seconds": 0.3833,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -239,33 +317,43 @@
         "mysql"
       ],
       "gold_ids": [
-        258
+        488
       ],
       "retrieved": [
         {
-          "id": 258,
+          "id": 488,
           "title": "联合索引的最左前缀原则"
         },
         {
-          "id": 269,
-          "title": "Embedding 与关键词混合检索"
+          "id": 529,
+          "title": "MySQL 覆盖索引与回表"
         },
         {
-          "id": 259,
-          "title": "结构感知 RAG 切块"
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
         },
         {
-          "id": 268,
-          "title": "知识库用户隔离"
+          "id": 534,
+          "title": "MySQL EXPLAIN 执行计划"
         }
       ],
       "retrieved_ids": [
-        258,
-        269,
-        259,
-        268
+        488,
+        529,
+        513,
+        534
       ],
-      "latency_seconds": 0.0104,
+      "latency_seconds": 0.4015,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -287,33 +375,43 @@
         "rag"
       ],
       "gold_ids": [
-        259
+        489
       ],
       "retrieved": [
         {
-          "id": 259,
+          "id": 489,
           "title": "结构感知 RAG 切块"
         },
         {
-          "id": 269,
-          "title": "Embedding 与关键词混合检索"
+          "id": 502,
+          "title": "长文本与规划上下文隔离"
         },
         {
-          "id": 267,
-          "title": "长对话上下文压缩"
-        },
-        {
-          "id": 266,
+          "id": 496,
           "title": "PDF 与 DOCX 文本提取"
+        },
+        {
+          "id": 518,
+          "title": "切块重叠窗口"
         }
       ],
       "retrieved_ids": [
-        259,
-        269,
-        267,
-        266
+        489,
+        502,
+        496,
+        518
       ],
-      "latency_seconds": 0.009,
+      "latency_seconds": 0.3998,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -336,33 +434,43 @@
         "agent"
       ],
       "gold_ids": [
-        260
+        490
       ],
       "retrieved": [
         {
-          "id": 260,
+          "id": 490,
           "title": "LangGraph 有界 Agent 循环"
         },
         {
-          "id": 265,
-          "title": "异步 SQLAlchemy 与 aiomysql"
+          "id": 502,
+          "title": "长文本与规划上下文隔离"
         },
         {
-          "id": 257,
-          "title": "MySQL MVCC 如何实现一致性读"
+          "id": 503,
+          "title": "Agent 工具权限分级"
         },
         {
-          "id": 263,
-          "title": "向量数据库的适用场景"
+          "id": 491,
+          "title": "高风险 Agent 操作的人工确认"
         }
       ],
       "retrieved_ids": [
-        260,
-        265,
-        257,
-        263
+        490,
+        502,
+        503,
+        491
       ],
-      "latency_seconds": 0.0077,
+      "latency_seconds": 0.4097,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -385,33 +493,43 @@
         "safety"
       ],
       "gold_ids": [
-        261
+        491
       ],
       "retrieved": [
         {
-          "id": 261,
+          "id": 491,
           "title": "高风险 Agent 操作的人工确认"
         },
         {
-          "id": 268,
+          "id": 498,
           "title": "知识库用户隔离"
         },
         {
-          "id": 274,
+          "id": 504,
           "title": "知识草稿批量审核"
         },
         {
-          "id": 263,
-          "title": "向量数据库的适用场景"
+          "id": 501,
+          "title": "错题本记录与评分"
         }
       ],
       "retrieved_ids": [
-        261,
-        268,
-        274,
-        263
+        491,
+        498,
+        504,
+        501
       ],
-      "latency_seconds": 0.0074,
+      "latency_seconds": 17.0243,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -434,33 +552,43 @@
         "safety"
       ],
       "gold_ids": [
-        261
+        491
       ],
       "retrieved": [
         {
-          "id": 261,
+          "id": 491,
           "title": "高风险 Agent 操作的人工确认"
         },
         {
-          "id": 274,
+          "id": 504,
           "title": "知识草稿批量审核"
         },
         {
-          "id": 273,
-          "title": "Agent 工具权限分级"
+          "id": 502,
+          "title": "长文本与规划上下文隔离"
         },
         {
-          "id": 263,
-          "title": "向量数据库的适用场景"
+          "id": 498,
+          "title": "知识库用户隔离"
         }
       ],
       "retrieved_ids": [
-        261,
-        274,
-        273,
-        263
+        491,
+        504,
+        502,
+        498
       ],
-      "latency_seconds": 0.0073,
+      "latency_seconds": 0.4175,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -482,33 +610,43 @@
         "infrastructure"
       ],
       "gold_ids": [
-        262
+        492
       ],
       "retrieved": [
         {
-          "id": 262,
+          "id": 492,
           "title": "Redis 支持多实例任务和 SSE"
         },
         {
-          "id": 257,
-          "title": "MySQL MVCC 如何实现一致性读"
+          "id": 535,
+          "title": "Server-Sent Events 流式推送"
         },
         {
-          "id": 263,
-          "title": "向量数据库的适用场景"
+          "id": 500,
+          "title": "入库任务状态与页面恢复"
         },
         {
-          "id": 268,
-          "title": "知识库用户隔离"
+          "id": 536,
+          "title": "WebSocket 双向通信"
         }
       ],
       "retrieved_ids": [
-        262,
-        257,
-        263,
-        268
+        492,
+        535,
+        500,
+        536
       ],
-      "latency_seconds": 0.0067,
+      "latency_seconds": 0.4352,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -530,33 +668,43 @@
         "rag"
       ],
       "gold_ids": [
-        263
+        493
       ],
       "retrieved": [
         {
-          "id": 263,
+          "id": 493,
           "title": "向量数据库的适用场景"
         },
         {
-          "id": 261,
-          "title": "高风险 Agent 操作的人工确认"
+          "id": 517,
+          "title": "向量索引与 Top-K 检索"
         },
         {
-          "id": 257,
-          "title": "MySQL MVCC 如何实现一致性读"
+          "id": 499,
+          "title": "Embedding 与关键词混合检索"
         },
         {
-          "id": 268,
+          "id": 498,
           "title": "知识库用户隔离"
         }
       ],
       "retrieved_ids": [
-        263,
-        261,
-        257,
-        268
+        493,
+        517,
+        499,
+        498
       ],
-      "latency_seconds": 0.0095,
+      "latency_seconds": 0.4142,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -579,33 +727,43 @@
         "security"
       ],
       "gold_ids": [
-        264
+        494
       ],
       "retrieved": [
         {
-          "id": 264,
+          "id": 494,
           "title": "JWT Cookie 与 CSRF 防护"
         },
         {
-          "id": 257,
-          "title": "MySQL MVCC 如何实现一致性读"
+          "id": 514,
+          "title": "访问令牌与刷新令牌"
         },
         {
-          "id": 261,
-          "title": "高风险 Agent 操作的人工确认"
+          "id": 538,
+          "title": "CSRF 与 XSS 的区别"
         },
         {
-          "id": 265,
-          "title": "异步 SQLAlchemy 与 aiomysql"
+          "id": 540,
+          "title": "认证接口限流"
         }
       ],
       "retrieved_ids": [
-        264,
-        257,
-        261,
-        265
+        494,
+        514,
+        538,
+        540
       ],
-      "latency_seconds": 0.0086,
+      "latency_seconds": 0.4183,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -627,33 +785,43 @@
         "backend"
       ],
       "gold_ids": [
-        265
+        495
       ],
       "retrieved": [
         {
-          "id": 265,
+          "id": 495,
           "title": "异步 SQLAlchemy 与 aiomysql"
         },
         {
-          "id": 263,
-          "title": "向量数据库的适用场景"
+          "id": 507,
+          "title": "SQLAlchemy Session 生命周期"
         },
         {
-          "id": 264,
-          "title": "JWT Cookie 与 CSRF 防护"
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
         },
         {
-          "id": 257,
-          "title": "MySQL MVCC 如何实现一致性读"
+          "id": 544,
+          "title": "消息队列与后台任务"
         }
       ],
       "retrieved_ids": [
-        265,
-        263,
-        264,
-        257
+        495,
+        507,
+        513,
+        544
       ],
-      "latency_seconds": 0.007,
+      "latency_seconds": 0.3991,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -675,33 +843,43 @@
         "ingestion"
       ],
       "gold_ids": [
-        266
+        496
       ],
       "retrieved": [
         {
-          "id": 266,
+          "id": 496,
           "title": "PDF 与 DOCX 文本提取"
         },
         {
-          "id": 264,
-          "title": "JWT Cookie 与 CSRF 防护"
+          "id": 502,
+          "title": "长文本与规划上下文隔离"
         },
         {
-          "id": 263,
-          "title": "向量数据库的适用场景"
+          "id": 489,
+          "title": "结构感知 RAG 切块"
         },
         {
-          "id": 257,
-          "title": "MySQL MVCC 如何实现一致性读"
+          "id": 504,
+          "title": "知识草稿批量审核"
         }
       ],
       "retrieved_ids": [
-        266,
-        264,
-        263,
-        257
+        496,
+        502,
+        489,
+        504
       ],
-      "latency_seconds": 0.0065,
+      "latency_seconds": 0.4373,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -723,33 +901,43 @@
         "agent"
       ],
       "gold_ids": [
-        267
+        497
       ],
       "retrieved": [
         {
-          "id": 272,
-          "title": "长文本与规划上下文隔离"
+          "id": 526,
+          "title": "上下文 Token 预算"
         },
         {
-          "id": 267,
+          "id": 497,
           "title": "长对话上下文压缩"
         },
         {
-          "id": 257,
-          "title": "MySQL MVCC 如何实现一致性读"
+          "id": 523,
+          "title": "长上下文中间信息衰减"
         },
         {
-          "id": 261,
-          "title": "高风险 Agent 操作的人工确认"
+          "id": 502,
+          "title": "长文本与规划上下文隔离"
         }
       ],
       "retrieved_ids": [
-        272,
-        267,
-        257,
-        261
+        526,
+        497,
+        523,
+        502
       ],
-      "latency_seconds": 0.0055,
+      "latency_seconds": 0.416,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 0.5,
+      "ndcg_at_3": 0.6309297535714575,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -772,33 +960,43 @@
         "security"
       ],
       "gold_ids": [
-        268
+        498
       ],
       "retrieved": [
         {
-          "id": 268,
+          "id": 498,
           "title": "知识库用户隔离"
         },
         {
-          "id": 261,
+          "id": 491,
           "title": "高风险 Agent 操作的人工确认"
         },
         {
-          "id": 269,
-          "title": "Embedding 与关键词混合检索"
+          "id": 504,
+          "title": "知识草稿批量审核"
         },
         {
-          "id": 263,
-          "title": "向量数据库的适用场景"
+          "id": 502,
+          "title": "长文本与规划上下文隔离"
         }
       ],
       "retrieved_ids": [
-        268,
-        261,
-        269,
-        263
+        498,
+        491,
+        504,
+        502
       ],
-      "latency_seconds": 0.0053,
+      "latency_seconds": 0.4191,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -820,33 +1018,43 @@
         "security"
       ],
       "gold_ids": [
-        268
+        498
       ],
       "retrieved": [
         {
-          "id": 268,
+          "id": 498,
           "title": "知识库用户隔离"
         },
         {
-          "id": 261,
+          "id": 491,
           "title": "高风险 Agent 操作的人工确认"
         },
         {
-          "id": 263,
-          "title": "向量数据库的适用场景"
+          "id": 504,
+          "title": "知识草稿批量审核"
         },
         {
-          "id": 269,
+          "id": 499,
           "title": "Embedding 与关键词混合检索"
         }
       ],
       "retrieved_ids": [
-        268,
-        261,
-        263,
-        269
+        498,
+        491,
+        504,
+        499
       ],
-      "latency_seconds": 0.0059,
+      "latency_seconds": 0.4342,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -868,38 +1076,48 @@
         "fallback"
       ],
       "gold_ids": [
-        269
+        499
       ],
       "retrieved": [
         {
-          "id": 261,
-          "title": "高风险 Agent 操作的人工确认"
-        },
-        {
-          "id": 263,
-          "title": "向量数据库的适用场景"
-        },
-        {
-          "id": 269,
+          "id": 499,
           "title": "Embedding 与关键词混合检索"
         },
         {
-          "id": 272,
-          "title": "长文本与规划上下文隔离"
+          "id": 498,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 491,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 504,
+          "title": "知识草稿批量审核"
         }
       ],
       "retrieved_ids": [
-        261,
-        263,
-        269,
-        272
+        499,
+        498,
+        491,
+        504
       ],
-      "latency_seconds": 0.0049,
+      "latency_seconds": 0.4063,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
-      "mrr": 0.3333333333333333,
-      "ndcg": 0.5
+      "mrr": 1.0,
+      "ndcg": 1.0
     },
     {
       "id": "direct-task-recovery",
@@ -917,33 +1135,43 @@
         "reliability"
       ],
       "gold_ids": [
-        270
+        500
       ],
       "retrieved": [
         {
-          "id": 270,
+          "id": 500,
           "title": "入库任务状态与页面恢复"
         },
         {
-          "id": 271,
-          "title": "错题本记录与评分"
+          "id": 545,
+          "title": "后台任务幂等键"
         },
         {
-          "id": 262,
+          "id": 492,
           "title": "Redis 支持多实例任务和 SSE"
         },
         {
-          "id": 274,
+          "id": 504,
           "title": "知识草稿批量审核"
         }
       ],
       "retrieved_ids": [
-        270,
-        271,
-        262,
-        274
+        500,
+        545,
+        492,
+        504
       ],
-      "latency_seconds": 0.0046,
+      "latency_seconds": 0.4205,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -967,33 +1195,43 @@
         "safety"
       ],
       "gold_ids": [
-        272
+        502
       ],
       "retrieved": [
         {
-          "id": 272,
+          "id": 502,
           "title": "长文本与规划上下文隔离"
         },
         {
-          "id": 273,
-          "title": "Agent 工具权限分级"
-        },
-        {
-          "id": 260,
+          "id": 490,
           "title": "LangGraph 有界 Agent 循环"
         },
         {
-          "id": 263,
-          "title": "向量数据库的适用场景"
+          "id": 497,
+          "title": "长对话上下文压缩"
+        },
+        {
+          "id": 523,
+          "title": "长上下文中间信息衰减"
         }
       ],
       "retrieved_ids": [
-        272,
-        273,
-        260,
-        263
+        502,
+        490,
+        497,
+        523
       ],
-      "latency_seconds": 0.0041,
+      "latency_seconds": 0.4157,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
       "recall": 1.0,
       "precision": 0.25,
@@ -1018,40 +1256,50 @@
         "agent"
       ],
       "gold_ids": [
-        273,
-        267,
-        272
+        503,
+        497,
+        502
       ],
       "retrieved": [
         {
-          "id": 272,
-          "title": "长文本与规划上下文隔离"
-        },
-        {
-          "id": 267,
-          "title": "长对话上下文压缩"
-        },
-        {
-          "id": 273,
+          "id": 503,
           "title": "Agent 工具权限分级"
         },
         {
-          "id": 257,
-          "title": "MySQL MVCC 如何实现一致性读"
+          "id": 526,
+          "title": "上下文 Token 预算"
+        },
+        {
+          "id": 491,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 490,
+          "title": "LangGraph 有界 Agent 循环"
         }
       ],
       "retrieved_ids": [
-        272,
-        267,
-        273,
-        257
+        503,
+        526,
+        491,
+        490
       ],
-      "latency_seconds": 0.0052,
+      "latency_seconds": 0.4245,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 0.3333333333333333,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 0.46927872602275644,
       "hit": 1.0,
-      "recall": 1.0,
-      "precision": 0.75,
+      "recall": 0.3333333333333333,
+      "precision": 0.25,
       "mrr": 1.0,
-      "ndcg": 1.0
+      "ndcg": 0.46927872602275644
     },
     {
       "id": "multi-reliable-site",
@@ -1071,40 +1319,2610 @@
         "infrastructure"
       ],
       "gold_ids": [
-        262,
-        270,
-        268
+        492,
+        500,
+        498
       ],
       "retrieved": [
         {
-          "id": 268,
+          "id": 498,
           "title": "知识库用户隔离"
         },
         {
-          "id": 274,
+          "id": 504,
           "title": "知识草稿批量审核"
         },
         {
-          "id": 263,
+          "id": 491,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 500,
+          "title": "入库任务状态与页面恢复"
+        }
+      ],
+      "retrieved_ids": [
+        498,
+        504,
+        491,
+        500
+      ],
+      "latency_seconds": 0.4358,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 0.3333333333333333,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 0.46927872602275644,
+      "hit": 1.0,
+      "recall": 0.6666666666666666,
+      "precision": 0.5,
+      "mrr": 1.0,
+      "ndcg": 0.6713860725233041
+    },
+    {
+      "id": "direct-python-gil",
+      "query": "Python 的 GIL 会阻止多线程执行 CPU 密集型代码吗？",
+      "gold_keys": [
+        "python_gil"
+      ],
+      "answer_points": [
+        "同一时刻通常只有一个线程执行 Python 字节码",
+        "I/O 密集型适合多线程",
+        "CPU 密集型使用多进程"
+      ],
+      "tags": [
+        "direct",
+        "python"
+      ],
+      "gold_ids": [
+        505
+      ],
+      "retrieved": [
+        {
+          "id": 505,
+          "title": "Python GIL 与多线程"
+        },
+        {
+          "id": 506,
+          "title": "asyncio 事件循环与协程调度"
+        },
+        {
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 544,
+          "title": "消息队列与后台任务"
+        }
+      ],
+      "retrieved_ids": [
+        505,
+        506,
+        513,
+        544
+      ],
+      "latency_seconds": 0.4381,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "paraphrase-asyncio",
+      "query": "协程等待网络响应时为什么不会阻塞其他请求？",
+      "gold_keys": [
+        "asyncio_loop"
+      ],
+      "answer_points": [
+        "主动挂起",
+        "控制权交回事件循环",
+        "继续调度其他任务"
+      ],
+      "tags": [
+        "paraphrase",
+        "python"
+      ],
+      "gold_ids": [
+        506
+      ],
+      "retrieved": [
+        {
+          "id": 506,
+          "title": "asyncio 事件循环与协程调度"
+        },
+        {
+          "id": 544,
+          "title": "消息队列与后台任务"
+        },
+        {
+          "id": 495,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 492,
+          "title": "Redis 支持多实例任务和 SSE"
+        }
+      ],
+      "retrieved_ids": [
+        506,
+        544,
+        495,
+        492
+      ],
+      "latency_seconds": 0.4166,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-session-lifecycle",
+      "query": "SQLAlchemy 的 Session 为什么应该按请求创建和关闭？",
+      "gold_keys": [
+        "db_session"
+      ],
+      "answer_points": [
+        "管理身份映射和事务",
+        "避免长事务",
+        "避免连接泄漏"
+      ],
+      "tags": [
+        "direct",
+        "backend"
+      ],
+      "gold_ids": [
+        507
+      ],
+      "retrieved": [
+        {
+          "id": 507,
+          "title": "SQLAlchemy Session 生命周期"
+        },
+        {
+          "id": 495,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 509,
+          "title": "FastAPI 依赖注入"
+        }
+      ],
+      "retrieved_ids": [
+        507,
+        495,
+        513,
+        509
+      ],
+      "latency_seconds": 0.3927,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-connection-pool",
+      "query": "数据库连接池有什么作用？",
+      "gold_keys": [
+        "connection_pool"
+      ],
+      "answer_points": [
+        "复用连接",
+        "减少连接建立开销"
+      ],
+      "tags": [
+        "direct",
+        "backend"
+      ],
+      "gold_ids": [
+        508
+      ],
+      "retrieved": [
+        {
+          "id": 508,
+          "title": "数据库连接池"
+        },
+        {
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 495,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 493,
+          "title": "向量数据库的适用场景"
+        }
+      ],
+      "retrieved_ids": [
+        508,
+        513,
+        495,
+        493
+      ],
+      "latency_seconds": 0.3989,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "paraphrase-fastapi-dependencies",
+      "query": "FastAPI 路由如何复用认证和数据库资源？",
+      "gold_keys": [
+        "fastapi_dependencies"
+      ],
+      "answer_points": [
+        "Depends",
+        "解析依赖图",
+        "yield 依赖负责清理"
+      ],
+      "tags": [
+        "paraphrase",
+        "backend"
+      ],
+      "gold_ids": [
+        509
+      ],
+      "retrieved": [
+        {
+          "id": 509,
+          "title": "FastAPI 依赖注入"
+        },
+        {
+          "id": 495,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 540,
+          "title": "认证接口限流"
+        },
+        {
+          "id": 510,
+          "title": "Pydantic 请求响应校验"
+        }
+      ],
+      "retrieved_ids": [
+        509,
+        495,
+        540,
+        510
+      ],
+      "latency_seconds": 0.4002,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-pydantic-validation",
+      "query": "Pydantic 在 FastAPI 接口边界有什么作用？",
+      "gold_keys": [
+        "pydantic_validation"
+      ],
+      "answer_points": [
+        "校验类型和必填项",
+        "定义响应结构",
+        "校验失败返回 422"
+      ],
+      "tags": [
+        "direct",
+        "backend"
+      ],
+      "gold_ids": [
+        510
+      ],
+      "retrieved": [
+        {
+          "id": 510,
+          "title": "Pydantic 请求响应校验"
+        },
+        {
+          "id": 509,
+          "title": "FastAPI 依赖注入"
+        },
+        {
+          "id": 495,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 527,
+          "title": "Function Calling 与结构化工具调用"
+        }
+      ],
+      "retrieved_ids": [
+        510,
+        509,
+        495,
+        527
+      ],
+      "latency_seconds": 0.4259,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-alembic",
+      "query": "数据库结构升级为什么需要 Alembic 迁移？",
+      "gold_keys": [
+        "alembic"
+      ],
+      "answer_points": [
+        "版本控制",
+        "按 revision 升级",
+        "按 down_revision 回滚"
+      ],
+      "tags": [
+        "direct",
+        "backend"
+      ],
+      "gold_ids": [
+        511
+      ],
+      "retrieved": [
+        {
+          "id": 511,
+          "title": "Alembic 数据库迁移"
+        },
+        {
+          "id": 546,
+          "title": "数据库增量迁移"
+        },
+        {
+          "id": 495,
+          "title": "异步 SQLAlchemy 与 aiomysql"
+        },
+        {
+          "id": 507,
+          "title": "SQLAlchemy Session 生命周期"
+        }
+      ],
+      "retrieved_ids": [
+        511,
+        546,
+        495,
+        507
+      ],
+      "latency_seconds": 0.4299,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-transaction",
+      "query": "事务提交和回滚分别解决什么问题？",
+      "gold_keys": [
+        "db_transaction"
+      ],
+      "answer_points": [
+        "原子单元",
+        "commit 永久提交",
+        "rollback 撤销未提交修改"
+      ],
+      "tags": [
+        "direct",
+        "database"
+      ],
+      "gold_ids": [
+        512
+      ],
+      "retrieved": [
+        {
+          "id": 512,
+          "title": "数据库事务提交与回滚"
+        },
+        {
+          "id": 533,
+          "title": "redo、undo 与 binlog"
+        },
+        {
+          "id": 530,
+          "title": "数据库事务 ACID"
+        },
+        {
+          "id": 531,
+          "title": "事务隔离级别"
+        }
+      ],
+      "retrieved_ids": [
+        512,
+        533,
+        530,
+        531
+      ],
+      "latency_seconds": 0.431,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "paraphrase-n-plus-one",
+      "query": "ORM 列表查询为什么会变成一次主查询加很多次关联查询？",
+      "gold_keys": [
+        "n_plus_one"
+      ],
+      "answer_points": [
+        "N+1 查询",
+        "selectinload 或 join",
+        "批量查询"
+      ],
+      "tags": [
+        "paraphrase",
+        "database"
+      ],
+      "gold_ids": [
+        513
+      ],
+      "retrieved": [
+        {
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 508,
+          "title": "数据库连接池"
+        },
+        {
+          "id": 534,
+          "title": "MySQL EXPLAIN 执行计划"
+        },
+        {
+          "id": 529,
+          "title": "MySQL 覆盖索引与回表"
+        }
+      ],
+      "retrieved_ids": [
+        513,
+        508,
+        534,
+        529
+      ],
+      "latency_seconds": 0.4152,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-refresh-token",
+      "query": "已经存在访问令牌了，为什么还需要刷新令牌？",
+      "gold_keys": [
+        "refresh_token"
+      ],
+      "answer_points": [
+        "访问令牌短有效期",
+        "刷新令牌换新令牌",
+        "支持撤销和轮换"
+      ],
+      "tags": [
+        "direct",
+        "security"
+      ],
+      "gold_ids": [
+        514
+      ],
+      "retrieved": [
+        {
+          "id": 514,
+          "title": "访问令牌与刷新令牌"
+        },
+        {
+          "id": 540,
+          "title": "认证接口限流"
+        },
+        {
+          "id": 494,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 526,
+          "title": "上下文 Token 预算"
+        }
+      ],
+      "retrieved_ids": [
+        514,
+        540,
+        494,
+        526
+      ],
+      "latency_seconds": 0.4135,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-idempotency",
+      "query": "重复提交同一个写请求时如何保证结果一致？",
+      "gold_keys": [
+        "idempotency"
+      ],
+      "answer_points": [
+        "幂等键",
+        "唯一约束",
+        "状态机"
+      ],
+      "tags": [
+        "direct",
+        "backend"
+      ],
+      "gold_ids": [
+        515
+      ],
+      "retrieved": [
+        {
+          "id": 515,
+          "title": "接口幂等与重复请求"
+        },
+        {
+          "id": 545,
+          "title": "后台任务幂等键"
+        },
+        {
+          "id": 512,
+          "title": "数据库事务提交与回滚"
+        },
+        {
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
+        }
+      ],
+      "retrieved_ids": [
+        515,
+        545,
+        512,
+        513
+      ],
+      "latency_seconds": 0.424,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-cosine",
+      "query": "Embedding 检索怎样比较两段文本的语义相似度？",
+      "gold_keys": [
+        "cosine_similarity"
+      ],
+      "answer_points": [
+        "向量",
+        "余弦相似度",
+        "夹角"
+      ],
+      "tags": [
+        "direct",
+        "rag"
+      ],
+      "gold_ids": [
+        516
+      ],
+      "retrieved": [
+        {
+          "id": 516,
+          "title": "Embedding 余弦相似度"
+        },
+        {
+          "id": 499,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 493,
           "title": "向量数据库的适用场景"
         },
         {
-          "id": 261,
+          "id": 517,
+          "title": "向量索引与 Top-K 检索"
+        }
+      ],
+      "retrieved_ids": [
+        516,
+        499,
+        493,
+        517
+      ],
+      "latency_seconds": 0.4281,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-vector-index",
+      "query": "向量数据库为什么需要建立向量索引？",
+      "gold_keys": [
+        "vector_index"
+      ],
+      "answer_points": [
+        "近似最近邻",
+        "减少逐条扫描",
+        "速度与召回率权衡"
+      ],
+      "tags": [
+        "direct",
+        "rag"
+      ],
+      "gold_ids": [
+        517
+      ],
+      "retrieved": [
+        {
+          "id": 493,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 517,
+          "title": "向量索引与 Top-K 检索"
+        },
+        {
+          "id": 529,
+          "title": "MySQL 覆盖索引与回表"
+        },
+        {
+          "id": 499,
+          "title": "Embedding 与关键词混合检索"
+        }
+      ],
+      "retrieved_ids": [
+        493,
+        517,
+        529,
+        499
+      ],
+      "latency_seconds": 0.406,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 0.5,
+      "ndcg_at_3": 0.6309297535714575,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 0.5,
+      "ndcg": 0.6309297535714575
+    },
+    {
+      "id": "paraphrase-chunk-overlap",
+      "query": "相邻文本块保留一小段重合内容有什么作用？",
+      "gold_keys": [
+        "chunk_overlap"
+      ],
+      "answer_points": [
+        "降低边界信息截断",
+        "增加索引体积",
+        "可能重复召回"
+      ],
+      "tags": [
+        "paraphrase",
+        "rag"
+      ],
+      "gold_ids": [
+        518
+      ],
+      "retrieved": [
+        {
+          "id": 518,
+          "title": "切块重叠窗口"
+        },
+        {
+          "id": 489,
+          "title": "结构感知 RAG 切块"
+        },
+        {
+          "id": 502,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 496,
+          "title": "PDF 与 DOCX 文本提取"
+        }
+      ],
+      "retrieved_ids": [
+        518,
+        489,
+        502,
+        496
+      ],
+      "latency_seconds": 0.4021,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-bm25",
+      "query": "BM25 为什么适合专有名词和精确字段查询？",
+      "gold_keys": [
+        "bm25"
+      ],
+      "answer_points": [
+        "词频和文档频率",
+        "擅长精确字段",
+        "不擅长同义改写"
+      ],
+      "tags": [
+        "direct",
+        "rag"
+      ],
+      "gold_ids": [
+        519
+      ],
+      "retrieved": [
+        {
+          "id": 519,
+          "title": "BM25 关键词检索"
+        },
+        {
+          "id": 499,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 493,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 520,
+          "title": "RRF 混合检索融合"
+        }
+      ],
+      "retrieved_ids": [
+        519,
+        499,
+        493,
+        520
+      ],
+      "latency_seconds": 0.4368,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-rrf",
+      "query": "怎样融合向量检索和关键词检索这两个排序列表？",
+      "gold_keys": [
+        "rrf"
+      ],
+      "answer_points": [
+        "Reciprocal Rank Fusion",
+        "使用名次",
+        "不直接比较原始分数"
+      ],
+      "tags": [
+        "direct",
+        "rag"
+      ],
+      "gold_ids": [
+        520
+      ],
+      "retrieved": [
+        {
+          "id": 520,
+          "title": "RRF 混合检索融合"
+        },
+        {
+          "id": 499,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 517,
+          "title": "向量索引与 Top-K 检索"
+        },
+        {
+          "id": 493,
+          "title": "向量数据库的适用场景"
+        }
+      ],
+      "retrieved_ids": [
+        520,
+        499,
+        517,
+        493
+      ],
+      "latency_seconds": 0.4196,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-rag-metrics",
+      "query": "Hit@K、Recall 和 MRR 分别衡量什么？",
+      "gold_keys": [
+        "rag_metrics"
+      ],
+      "answer_points": [
+        "前 K 是否命中",
+        "相关内容覆盖比例",
+        "首个相关结果排名"
+      ],
+      "tags": [
+        "direct",
+        "evaluation"
+      ],
+      "gold_ids": [
+        521
+      ],
+      "retrieved": [
+        {
+          "id": 521,
+          "title": "RAG 检索评价指标"
+        },
+        {
+          "id": 520,
+          "title": "RRF 混合检索融合"
+        },
+        {
+          "id": 519,
+          "title": "BM25 关键词检索"
+        },
+        {
+          "id": 499,
+          "title": "Embedding 与关键词混合检索"
+        }
+      ],
+      "retrieved_ids": [
+        521,
+        520,
+        519,
+        499
+      ],
+      "latency_seconds": 0.4333,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "paraphrase-citation-faithfulness",
+      "query": "模型写了知识编号，但引用内容和结论无关，这是什么问题？",
+      "gold_keys": [
+        "citation_hallucination"
+      ],
+      "answer_points": [
+        "编造或错误引用",
+        "引用必须支持结论",
+        "校验引用 ID"
+      ],
+      "tags": [
+        "paraphrase",
+        "rag",
+        "safety"
+      ],
+      "gold_ids": [
+        522
+      ],
+      "retrieved": [
+        {
+          "id": 522,
+          "title": "引用编号与回答忠实性"
+        },
+        {
+          "id": 504,
+          "title": "知识草稿批量审核"
+        },
+        {
+          "id": 498,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 501,
+          "title": "错题本记录与评分"
+        }
+      ],
+      "retrieved_ids": [
+        522,
+        504,
+        498,
+        501
+      ],
+      "latency_seconds": 0.4406,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-lost-in-middle",
+      "query": "超长上下文中间位置的信息为什么容易被模型忽略？",
+      "gold_keys": [
+        "lost_in_middle"
+      ],
+      "answer_points": [
+        "中间信息衰减",
+        "优先召回高相关内容",
+        "控制上下文长度"
+      ],
+      "tags": [
+        "direct",
+        "rag"
+      ],
+      "gold_ids": [
+        523
+      ],
+      "retrieved": [
+        {
+          "id": 523,
+          "title": "长上下文中间信息衰减"
+        },
+        {
+          "id": 502,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 497,
+          "title": "长对话上下文压缩"
+        },
+        {
+          "id": 526,
+          "title": "上下文 Token 预算"
+        }
+      ],
+      "retrieved_ids": [
+        523,
+        502,
+        497,
+        526
+      ],
+      "latency_seconds": 0.4099,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-structured-json",
+      "query": "模型返回 JSON 后为什么不能直接用于业务操作？",
+      "gold_keys": [
+        "structured_json"
+      ],
+      "answer_points": [
+        "明确字段和类型",
+        "代码解析校验",
+        "失败时修复或降级"
+      ],
+      "tags": [
+        "direct",
+        "agent"
+      ],
+      "gold_ids": [
+        524
+      ],
+      "retrieved": [
+        {
+          "id": 524,
+          "title": "结构化输出与 JSON 校验"
+        },
+        {
+          "id": 510,
+          "title": "Pydantic 请求响应校验"
+        },
+        {
+          "id": 527,
+          "title": "Function Calling 与结构化工具调用"
+        },
+        {
+          "id": 502,
+          "title": "长文本与规划上下文隔离"
+        }
+      ],
+      "retrieved_ids": [
+        524,
+        510,
+        527,
+        502
+      ],
+      "latency_seconds": 0.4303,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-temperature",
+      "query": "temperature 参数怎样影响模型输出稳定性？",
+      "gold_keys": [
+        "temperature"
+      ],
+      "answer_points": [
+        "低温度稳定",
+        "高温度多样",
+        "分类和 JSON 使用低温度"
+      ],
+      "tags": [
+        "direct",
+        "llm"
+      ],
+      "gold_ids": [
+        525
+      ],
+      "retrieved": [
+        {
+          "id": 525,
+          "title": "模型 temperature 参数"
+        },
+        {
+          "id": 524,
+          "title": "结构化输出与 JSON 校验"
+        },
+        {
+          "id": 502,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 491,
           "title": "高风险 Agent 操作的人工确认"
         }
       ],
       "retrieved_ids": [
-        268,
-        274,
-        263,
-        261
+        525,
+        524,
+        502,
+        491
       ],
-      "latency_seconds": 0.0053,
+      "latency_seconds": 0.4039,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
       "hit": 1.0,
-      "recall": 0.3333333333333333,
+      "recall": 1.0,
       "precision": 0.25,
       "mrr": 1.0,
-      "ndcg": 0.46927872602275644
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-token-budget",
+      "query": "上下文长度有限时，系统指令、历史和检索内容应该怎样分配？",
+      "gold_keys": [
+        "token_budget"
+      ],
+      "answer_points": [
+        "分配预算",
+        "优先高相关证据",
+        "预留输出 Token"
+      ],
+      "tags": [
+        "direct",
+        "rag",
+        "token"
+      ],
+      "gold_ids": [
+        526
+      ],
+      "retrieved": [
+        {
+          "id": 526,
+          "title": "上下文 Token 预算"
+        },
+        {
+          "id": 523,
+          "title": "长上下文中间信息衰减"
+        },
+        {
+          "id": 497,
+          "title": "长对话上下文压缩"
+        },
+        {
+          "id": 502,
+          "title": "长文本与规划上下文隔离"
+        }
+      ],
+      "retrieved_ids": [
+        526,
+        523,
+        497,
+        502
+      ],
+      "latency_seconds": 0.4376,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-function-calling",
+      "query": "模型选择工具并生成参数后，为什么仍需代码校验和执行？",
+      "gold_keys": [
+        "function_calling"
+      ],
+      "answer_points": [
+        "模型只生成调用",
+        "代码校验 Schema",
+        "模型不能直接获得数据库权限"
+      ],
+      "tags": [
+        "direct",
+        "agent"
+      ],
+      "gold_ids": [
+        527
+      ],
+      "retrieved": [
+        {
+          "id": 527,
+          "title": "Function Calling 与结构化工具调用"
+        },
+        {
+          "id": 524,
+          "title": "结构化输出与 JSON 校验"
+        },
+        {
+          "id": 510,
+          "title": "Pydantic 请求响应校验"
+        },
+        {
+          "id": 525,
+          "title": "模型 temperature 参数"
+        }
+      ],
+      "retrieved_ids": [
+        527,
+        524,
+        510,
+        525
+      ],
+      "latency_seconds": 0.4355,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-btree",
+      "query": "MySQL InnoDB 为什么使用 B+ 树组织索引？",
+      "gold_keys": [
+        "mysql_btree"
+      ],
+      "answer_points": [
+        "非叶子节点保存键和指针",
+        "叶子节点保存数据或主键",
+        "适合范围查询"
+      ],
+      "tags": [
+        "direct",
+        "mysql"
+      ],
+      "gold_ids": [
+        528
+      ],
+      "retrieved": [
+        {
+          "id": 528,
+          "title": "MySQL InnoDB B+ 树索引"
+        },
+        {
+          "id": 529,
+          "title": "MySQL 覆盖索引与回表"
+        },
+        {
+          "id": 487,
+          "title": "MySQL MVCC 如何实现一致性读"
+        },
+        {
+          "id": 534,
+          "title": "MySQL EXPLAIN 执行计划"
+        }
+      ],
+      "retrieved_ids": [
+        528,
+        529,
+        487,
+        534
+      ],
+      "latency_seconds": 0.4273,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-covering-index",
+      "query": "覆盖索引为什么可以避免回表？",
+      "gold_keys": [
+        "covering_index"
+      ],
+      "answer_points": [
+        "索引包含所需列",
+        "无需访问聚簇索引",
+        "减少随机 I/O"
+      ],
+      "tags": [
+        "direct",
+        "mysql"
+      ],
+      "gold_ids": [
+        529
+      ],
+      "retrieved": [
+        {
+          "id": 529,
+          "title": "MySQL 覆盖索引与回表"
+        },
+        {
+          "id": 534,
+          "title": "MySQL EXPLAIN 执行计划"
+        },
+        {
+          "id": 488,
+          "title": "联合索引的最左前缀原则"
+        },
+        {
+          "id": 528,
+          "title": "MySQL InnoDB B+ 树索引"
+        }
+      ],
+      "retrieved_ids": [
+        529,
+        534,
+        488,
+        528
+      ],
+      "latency_seconds": 0.4237,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-acid",
+      "query": "数据库事务的 ACID 四个特性是什么？",
+      "gold_keys": [
+        "acid"
+      ],
+      "answer_points": [
+        "原子性",
+        "一致性",
+        "隔离性",
+        "持久性"
+      ],
+      "tags": [
+        "direct",
+        "database"
+      ],
+      "gold_ids": [
+        530
+      ],
+      "retrieved": [
+        {
+          "id": 530,
+          "title": "数据库事务 ACID"
+        },
+        {
+          "id": 512,
+          "title": "数据库事务提交与回滚"
+        },
+        {
+          "id": 531,
+          "title": "事务隔离级别"
+        },
+        {
+          "id": 533,
+          "title": "redo、undo 与 binlog"
+        }
+      ],
+      "retrieved_ids": [
+        530,
+        512,
+        531,
+        533
+      ],
+      "latency_seconds": 0.3865,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-isolation-levels",
+      "query": "四种事务隔离级别分别避免或允许哪些并发异常？",
+      "gold_keys": [
+        "isolation_levels"
+      ],
+      "answer_points": [
+        "脏读",
+        "不可重复读",
+        "幻读",
+        "串行化并发最低"
+      ],
+      "tags": [
+        "direct",
+        "mysql",
+        "database"
+      ],
+      "gold_ids": [
+        531
+      ],
+      "retrieved": [
+        {
+          "id": 531,
+          "title": "事务隔离级别"
+        },
+        {
+          "id": 530,
+          "title": "数据库事务 ACID"
+        },
+        {
+          "id": 512,
+          "title": "数据库事务提交与回滚"
+        },
+        {
+          "id": 498,
+          "title": "知识库用户隔离"
+        }
+      ],
+      "retrieved_ids": [
+        531,
+        530,
+        512,
+        498
+      ],
+      "latency_seconds": 0.3878,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-gap-lock",
+      "query": "MySQL 可重复读隔离级别中的间隙锁用来防止什么？",
+      "gold_keys": [
+        "gap_lock"
+      ],
+      "answer_points": [
+        "锁定索引间隙",
+        "阻止范围插入",
+        "next-key lock"
+      ],
+      "tags": [
+        "direct",
+        "mysql"
+      ],
+      "gold_ids": [
+        532
+      ],
+      "retrieved": [
+        {
+          "id": 532,
+          "title": "MySQL 间隙锁与幻读"
+        },
+        {
+          "id": 531,
+          "title": "事务隔离级别"
+        },
+        {
+          "id": 487,
+          "title": "MySQL MVCC 如何实现一致性读"
+        },
+        {
+          "id": 515,
+          "title": "接口幂等与重复请求"
+        }
+      ],
+      "retrieved_ids": [
+        532,
+        531,
+        487,
+        515
+      ],
+      "latency_seconds": 0.4463,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-mysql-logs",
+      "query": "redo log、undo log 和 binlog 各自负责什么？",
+      "gold_keys": [
+        "redo_undo_binlog"
+      ],
+      "answer_points": [
+        "崩溃恢复",
+        "回滚和 MVCC",
+        "复制和数据恢复"
+      ],
+      "tags": [
+        "direct",
+        "mysql"
+      ],
+      "gold_ids": [
+        533
+      ],
+      "retrieved": [
+        {
+          "id": 533,
+          "title": "redo、undo 与 binlog"
+        },
+        {
+          "id": 512,
+          "title": "数据库事务提交与回滚"
+        },
+        {
+          "id": 530,
+          "title": "数据库事务 ACID"
+        },
+        {
+          "id": 531,
+          "title": "事务隔离级别"
+        }
+      ],
+      "retrieved_ids": [
+        533,
+        512,
+        530,
+        531
+      ],
+      "latency_seconds": 0.4158,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-explain",
+      "query": "查看 MySQL EXPLAIN 时应该重点观察哪些字段？",
+      "gold_keys": [
+        "explain"
+      ],
+      "answer_points": [
+        "type",
+        "key",
+        "rows",
+        "Extra"
+      ],
+      "tags": [
+        "direct",
+        "mysql"
+      ],
+      "gold_ids": [
+        534
+      ],
+      "retrieved": [
+        {
+          "id": 534,
+          "title": "MySQL EXPLAIN 执行计划"
+        },
+        {
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 529,
+          "title": "MySQL 覆盖索引与回表"
+        },
+        {
+          "id": 508,
+          "title": "数据库连接池"
+        }
+      ],
+      "retrieved_ids": [
+        534,
+        513,
+        529,
+        508
+      ],
+      "latency_seconds": 0.4204,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "paraphrase-sse",
+      "query": "为什么网页可以边接收边展示模型的生成结果？",
+      "gold_keys": [
+        "sse"
+      ],
+      "answer_points": [
+        "HTTP 长连接",
+        "服务器单向推送",
+        "Token 和进度事件"
+      ],
+      "tags": [
+        "paraphrase",
+        "backend"
+      ],
+      "gold_ids": [
+        535
+      ],
+      "retrieved": [
+        {
+          "id": 535,
+          "title": "Server-Sent Events 流式推送"
+        },
+        {
+          "id": 502,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 536,
+          "title": "WebSocket 双向通信"
+        },
+        {
+          "id": 492,
+          "title": "Redis 支持多实例任务和 SSE"
+        }
+      ],
+      "retrieved_ids": [
+        535,
+        502,
+        536,
+        492
+      ],
+      "latency_seconds": 0.4325,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-websocket",
+      "query": "WebSocket 相比 SSE 多支持什么通信能力？",
+      "gold_keys": [
+        "websocket"
+      ],
+      "answer_points": [
+        "全双工",
+        "双向主动发送",
+        "连接管理更复杂"
+      ],
+      "tags": [
+        "direct",
+        "backend"
+      ],
+      "gold_ids": [
+        536
+      ],
+      "retrieved": [
+        {
+          "id": 536,
+          "title": "WebSocket 双向通信"
+        },
+        {
+          "id": 535,
+          "title": "Server-Sent Events 流式推送"
+        },
+        {
+          "id": 492,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 538,
+          "title": "CSRF 与 XSS 的区别"
+        }
+      ],
+      "retrieved_ids": [
+        536,
+        535,
+        492,
+        538
+      ],
+      "latency_seconds": 0.4115,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "paraphrase-cors",
+      "query": "前后端部署在不同域名时，浏览器为什么会先发 OPTIONS 请求？",
+      "gold_keys": [
+        "cors"
+      ],
+      "answer_points": [
+        "跨域预检",
+        "允许的来源和方法",
+        "凭证"
+      ],
+      "tags": [
+        "paraphrase",
+        "security"
+      ],
+      "gold_ids": [
+        537
+      ],
+      "retrieved": [
+        {
+          "id": 537,
+          "title": "CORS 跨域请求与预检"
+        },
+        {
+          "id": 494,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 538,
+          "title": "CSRF 与 XSS 的区别"
+        }
+      ],
+      "retrieved_ids": [
+        537,
+        494,
+        513,
+        538
+      ],
+      "latency_seconds": 0.4008,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-password-hash",
+      "query": "密码为什么必须使用 Argon2 这类算法哈希？",
+      "gold_keys": [
+        "password_hash"
+      ],
+      "answer_points": [
+        "不能明文保存",
+        "带盐",
+        "计算成本"
+      ],
+      "tags": [
+        "direct",
+        "security"
+      ],
+      "gold_ids": [
+        539
+      ],
+      "retrieved": [
+        {
+          "id": 539,
+          "title": "密码哈希与 Argon2"
+        },
+        {
+          "id": 540,
+          "title": "认证接口限流"
+        },
+        {
+          "id": 494,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 491,
+          "title": "高风险 Agent 操作的人工确认"
+        }
+      ],
+      "retrieved_ids": [
+        539,
+        540,
+        494,
+        491
+      ],
+      "latency_seconds": 0.4025,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-rate-limit",
+      "query": "登录接口为什么需要限流？",
+      "gold_keys": [
+        "rate_limit"
+      ],
+      "answer_points": [
+        "限制失败次数",
+        "降低暴力破解",
+        "时间窗口"
+      ],
+      "tags": [
+        "direct",
+        "security"
+      ],
+      "gold_ids": [
+        540
+      ],
+      "retrieved": [
+        {
+          "id": 540,
+          "title": "认证接口限流"
+        },
+        {
+          "id": 494,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 515,
+          "title": "接口幂等与重复请求"
+        },
+        {
+          "id": 498,
+          "title": "知识库用户隔离"
+        }
+      ],
+      "retrieved_ids": [
+        540,
+        494,
+        515,
+        498
+      ],
+      "latency_seconds": 0.412,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-soft-delete",
+      "query": "软删除有哪些优点，又需要注意什么？",
+      "gold_keys": [
+        "soft_delete"
+      ],
+      "answer_points": [
+        "deleted_at",
+        "审计和恢复",
+        "查询排除已删除数据"
+      ],
+      "tags": [
+        "direct",
+        "database"
+      ],
+      "gold_ids": [
+        541
+      ],
+      "retrieved": [
+        {
+          "id": 541,
+          "title": "数据库软删除"
+        },
+        {
+          "id": 491,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 504,
+          "title": "知识草稿批量审核"
+        },
+        {
+          "id": 498,
+          "title": "知识库用户隔离"
+        }
+      ],
+      "retrieved_ids": [
+        541,
+        491,
+        504,
+        498
+      ],
+      "latency_seconds": 0.4088,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-docker-compose",
+      "query": "Docker Compose 在本地部署中解决什么问题？",
+      "gold_keys": [
+        "docker_compose"
+      ],
+      "answer_points": [
+        "定义多个服务",
+        "网络互通",
+        "单机部署"
+      ],
+      "tags": [
+        "direct",
+        "devops"
+      ],
+      "gold_ids": [
+        542
+      ],
+      "retrieved": [
+        {
+          "id": 542,
+          "title": "Docker Compose 本地编排"
+        },
+        {
+          "id": 492,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 509,
+          "title": "FastAPI 依赖注入"
+        },
+        {
+          "id": 544,
+          "title": "消息队列与后台任务"
+        }
+      ],
+      "retrieved_ids": [
+        542,
+        492,
+        509,
+        544
+      ],
+      "latency_seconds": 0.4131,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-redis-cache",
+      "query": "Redis 缓存怎样降低数据库查询压力？",
+      "gold_keys": [
+        "redis_cache"
+      ],
+      "answer_points": [
+        "内存缓存",
+        "热点数据",
+        "过期和失效策略"
+      ],
+      "tags": [
+        "direct",
+        "infrastructure"
+      ],
+      "gold_ids": [
+        543
+      ],
+      "retrieved": [
+        {
+          "id": 543,
+          "title": "Redis 缓存"
+        },
+        {
+          "id": 508,
+          "title": "数据库连接池"
+        },
+        {
+          "id": 492,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
+        }
+      ],
+      "retrieved_ids": [
+        543,
+        508,
+        492,
+        513
+      ],
+      "latency_seconds": 0.4167,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "direct-message-queue",
+      "query": "消息队列为什么适合执行长时间后台任务？",
+      "gold_keys": [
+        "message_queue"
+      ],
+      "answer_points": [
+        "提交与执行解耦",
+        "重试",
+        "削峰"
+      ],
+      "tags": [
+        "direct",
+        "infrastructure"
+      ],
+      "gold_ids": [
+        544
+      ],
+      "retrieved": [
+        {
+          "id": 544,
+          "title": "消息队列与后台任务"
+        },
+        {
+          "id": 545,
+          "title": "后台任务幂等键"
+        },
+        {
+          "id": 492,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 497,
+          "title": "长对话上下文压缩"
+        }
+      ],
+      "retrieved_ids": [
+        544,
+        545,
+        492,
+        497
+      ],
+      "latency_seconds": 0.4307,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "paraphrase-idempotent-job",
+      "query": "后台任务重试时怎样避免重复处理同一份知识？",
+      "gold_keys": [
+        "idempotent_job"
+      ],
+      "answer_points": [
+        "幂等键",
+        "唯一约束",
+        "阶段状态"
+      ],
+      "tags": [
+        "paraphrase",
+        "reliability"
+      ],
+      "gold_ids": [
+        545
+      ],
+      "retrieved": [
+        {
+          "id": 545,
+          "title": "后台任务幂等键"
+        },
+        {
+          "id": 544,
+          "title": "消息队列与后台任务"
+        },
+        {
+          "id": 498,
+          "title": "知识库用户隔离"
+        },
+        {
+          "id": 515,
+          "title": "接口幂等与重复请求"
+        }
+      ],
+      "retrieved_ids": [
+        545,
+        544,
+        498,
+        515
+      ],
+      "latency_seconds": 0.4389,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 1.0,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 1.0,
+      "hit": 1.0,
+      "recall": 1.0,
+      "precision": 0.25,
+      "mrr": 1.0,
+      "ndcg": 1.0
+    },
+    {
+      "id": "multi-agent-long-text",
+      "query": "如何同时降低长文档带来的工具调用风险并保持问答结构完整？",
+      "gold_keys": [
+        "prompt_injection",
+        "agent_tools",
+        "rag_chunking"
+      ],
+      "answer_points": [
+        "正文数据隔离",
+        "工具权限分级",
+        "问答边界切块"
+      ],
+      "tags": [
+        "multi",
+        "agent",
+        "rag"
+      ],
+      "gold_ids": [
+        502,
+        503,
+        489
+      ],
+      "retrieved": [
+        {
+          "id": 502,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 497,
+          "title": "长对话上下文压缩"
+        },
+        {
+          "id": 523,
+          "title": "长上下文中间信息衰减"
+        },
+        {
+          "id": 489,
+          "title": "结构感知 RAG 切块"
+        }
+      ],
+      "retrieved_ids": [
+        502,
+        497,
+        523,
+        489
+      ],
+      "latency_seconds": 0.3992,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 0.3333333333333333,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 0.46927872602275644,
+      "hit": 1.0,
+      "recall": 0.6666666666666666,
+      "precision": 0.5,
+      "mrr": 1.0,
+      "ndcg": 0.6713860725233041
+    },
+    {
+      "id": "multi-task-idempotency",
+      "query": "数据库事务、接口幂等和后台任务幂等分别如何提高可靠性？",
+      "gold_keys": [
+        "db_transaction",
+        "idempotency",
+        "idempotent_job"
+      ],
+      "answer_points": [
+        "事务回滚",
+        "接口幂等键",
+        "任务幂等处理"
+      ],
+      "tags": [
+        "multi",
+        "backend",
+        "reliability"
+      ],
+      "gold_ids": [
+        512,
+        515,
+        545
+      ],
+      "retrieved": [
+        {
+          "id": 545,
+          "title": "后台任务幂等键"
+        },
+        {
+          "id": 515,
+          "title": "接口幂等与重复请求"
+        },
+        {
+          "id": 544,
+          "title": "消息队列与后台任务"
+        },
+        {
+          "id": 530,
+          "title": "数据库事务 ACID"
+        }
+      ],
+      "retrieved_ids": [
+        545,
+        515,
+        544,
+        530
+      ],
+      "latency_seconds": 0.4131,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 0.6666666666666666,
+      "precision_at_3": 0.6666666666666666,
+      "mrr_at_3": 1.0,
+      "ndcg_at_3": 0.7653606369886217,
+      "hit": 1.0,
+      "recall": 0.6666666666666666,
+      "precision": 0.5,
+      "mrr": 1.0,
+      "ndcg": 0.7653606369886217
+    },
+    {
+      "id": "multi-retrieval-system",
+      "query": "可靠的 RAG 检索为什么不能只看语义相似度？",
+      "gold_keys": [
+        "cosine_similarity",
+        "bm25",
+        "tenant_isolation",
+        "rag_metrics"
+      ],
+      "answer_points": [
+        "向量相似度",
+        "关键词召回",
+        "用户隔离",
+        "离线评测"
+      ],
+      "tags": [
+        "multi",
+        "rag",
+        "evaluation"
+      ],
+      "gold_ids": [
+        516,
+        519,
+        498,
+        521
+      ],
+      "retrieved": [
+        {
+          "id": 499,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 521,
+          "title": "RAG 检索评价指标"
+        },
+        {
+          "id": 489,
+          "title": "结构感知 RAG 切块"
+        },
+        {
+          "id": 520,
+          "title": "RRF 混合检索融合"
+        }
+      ],
+      "retrieved_ids": [
+        499,
+        521,
+        489,
+        520
+      ],
+      "latency_seconds": 0.3765,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 1.0,
+      "recall_at_3": 0.25,
+      "precision_at_3": 0.3333333333333333,
+      "mrr_at_3": 0.5,
+      "ndcg_at_3": 0.24630238874073,
+      "hit": 1.0,
+      "recall": 0.25,
+      "precision": 0.25,
+      "mrr": 0.5,
+      "ndcg": 0.24630238874073
     },
     {
       "id": "no-answer-kubernetes",
@@ -1117,29 +3935,39 @@
       "gold_ids": [],
       "retrieved": [
         {
-          "id": 263,
+          "id": 491,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 493,
           "title": "向量数据库的适用场景"
         },
         {
-          "id": 264,
-          "title": "JWT Cookie 与 CSRF 防护"
+          "id": 540,
+          "title": "认证接口限流"
         },
         {
-          "id": 272,
-          "title": "长文本与规划上下文隔离"
-        },
-        {
-          "id": 257,
-          "title": "MySQL MVCC 如何实现一致性读"
+          "id": 508,
+          "title": "数据库连接池"
         }
       ],
       "retrieved_ids": [
-        263,
-        264,
-        272,
-        257
+        491,
+        493,
+        540,
+        508
       ],
-      "latency_seconds": 0.0052,
+      "latency_seconds": 0.3771,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 0.0,
+      "recall_at_3": 0.0,
+      "precision_at_3": 0.0,
+      "mrr_at_3": 0.0,
+      "ndcg_at_3": 0.0,
       "hit": 0.0,
       "recall": 0.0,
       "precision": 0.0,
@@ -1157,29 +3985,489 @@
       "gold_ids": [],
       "retrieved": [
         {
-          "id": 257,
-          "title": "MySQL MVCC 如何实现一致性读"
-        },
-        {
-          "id": 264,
-          "title": "JWT Cookie 与 CSRF 防护"
-        },
-        {
-          "id": 263,
-          "title": "向量数据库的适用场景"
-        },
-        {
-          "id": 261,
+          "id": 491,
           "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 492,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 494,
+          "title": "JWT Cookie 与 CSRF 防护"
         }
       ],
       "retrieved_ids": [
-        257,
-        264,
-        263,
-        261
+        491,
+        513,
+        492,
+        494
       ],
-      "latency_seconds": 0.0042,
+      "latency_seconds": 0.4083,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 0.0,
+      "recall_at_3": 0.0,
+      "precision_at_3": 0.0,
+      "mrr_at_3": 0.0,
+      "ndcg_at_3": 0.0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0
+    },
+    {
+      "id": "no-answer-kafka",
+      "query": "Kafka 分区副本如何选主并保证消息顺序？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "gold_ids": [],
+      "retrieved": [
+        {
+          "id": 545,
+          "title": "后台任务幂等键"
+        },
+        {
+          "id": 492,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 544,
+          "title": "消息队列与后台任务"
+        },
+        {
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
+        }
+      ],
+      "retrieved_ids": [
+        545,
+        492,
+        544,
+        513
+      ],
+      "latency_seconds": 0.3957,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 0.0,
+      "recall_at_3": 0.0,
+      "precision_at_3": 0.0,
+      "mrr_at_3": 0.0,
+      "ndcg_at_3": 0.0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0
+    },
+    {
+      "id": "no-answer-rust",
+      "query": "Rust 借用检查器如何解决悬垂引用？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "gold_ids": [],
+      "retrieved": [
+        {
+          "id": 509,
+          "title": "FastAPI 依赖注入"
+        },
+        {
+          "id": 489,
+          "title": "结构感知 RAG 切块"
+        },
+        {
+          "id": 490,
+          "title": "LangGraph 有界 Agent 循环"
+        },
+        {
+          "id": 522,
+          "title": "引用编号与回答忠实性"
+        }
+      ],
+      "retrieved_ids": [
+        509,
+        489,
+        490,
+        522
+      ],
+      "latency_seconds": 0.403,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 0.0,
+      "recall_at_3": 0.0,
+      "precision_at_3": 0.0,
+      "mrr_at_3": 0.0,
+      "ndcg_at_3": 0.0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0
+    },
+    {
+      "id": "no-answer-graphql",
+      "query": "GraphQL 如何避免嵌套解析器造成 N+1？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "gold_ids": [],
+      "retrieved": [
+        {
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
+        },
+        {
+          "id": 490,
+          "title": "LangGraph 有界 Agent 循环"
+        },
+        {
+          "id": 509,
+          "title": "FastAPI 依赖注入"
+        },
+        {
+          "id": 499,
+          "title": "Embedding 与关键词混合检索"
+        }
+      ],
+      "retrieved_ids": [
+        513,
+        490,
+        509,
+        499
+      ],
+      "latency_seconds": 0.4039,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 0.0,
+      "recall_at_3": 0.0,
+      "precision_at_3": 0.0,
+      "mrr_at_3": 0.0,
+      "ndcg_at_3": 0.0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0
+    },
+    {
+      "id": "no-answer-terraform",
+      "query": "Terraform state 锁冲突应该如何排查？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "gold_ids": [],
+      "retrieved": [
+        {
+          "id": 491,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 545,
+          "title": "后台任务幂等键"
+        },
+        {
+          "id": 500,
+          "title": "入库任务状态与页面恢复"
+        },
+        {
+          "id": 540,
+          "title": "认证接口限流"
+        }
+      ],
+      "retrieved_ids": [
+        491,
+        545,
+        500,
+        540
+      ],
+      "latency_seconds": 0.3989,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 0.0,
+      "recall_at_3": 0.0,
+      "precision_at_3": 0.0,
+      "mrr_at_3": 0.0,
+      "ndcg_at_3": 0.0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0
+    },
+    {
+      "id": "no-answer-swiftui",
+      "query": "SwiftUI 状态更新为什么会在主线程外触发崩溃？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "gold_ids": [],
+      "retrieved": [
+        {
+          "id": 491,
+          "title": "高风险 Agent 操作的人工确认"
+        },
+        {
+          "id": 500,
+          "title": "入库任务状态与页面恢复"
+        },
+        {
+          "id": 492,
+          "title": "Redis 支持多实例任务和 SSE"
+        },
+        {
+          "id": 490,
+          "title": "LangGraph 有界 Agent 循环"
+        }
+      ],
+      "retrieved_ids": [
+        491,
+        500,
+        492,
+        490
+      ],
+      "latency_seconds": 0.3941,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 0.0,
+      "recall_at_3": 0.0,
+      "precision_at_3": 0.0,
+      "mrr_at_3": 0.0,
+      "ndcg_at_3": 0.0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0
+    },
+    {
+      "id": "no-answer-prometheus",
+      "query": "Prometheus histogram 的 bucket 应该如何设计？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "gold_ids": [],
+      "retrieved": [
+        {
+          "id": 526,
+          "title": "上下文 Token 预算"
+        },
+        {
+          "id": 540,
+          "title": "认证接口限流"
+        },
+        {
+          "id": 493,
+          "title": "向量数据库的适用场景"
+        },
+        {
+          "id": 513,
+          "title": "ORM 的 N+1 查询问题"
+        }
+      ],
+      "retrieved_ids": [
+        526,
+        540,
+        493,
+        513
+      ],
+      "latency_seconds": 0.4037,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 0.0,
+      "recall_at_3": 0.0,
+      "precision_at_3": 0.0,
+      "mrr_at_3": 0.0,
+      "ndcg_at_3": 0.0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0
+    },
+    {
+      "id": "no-answer-pkce",
+      "query": "OAuth PKCE 如何防止授权码被截获后重放？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "gold_ids": [],
+      "retrieved": [
+        {
+          "id": 494,
+          "title": "JWT Cookie 与 CSRF 防护"
+        },
+        {
+          "id": 514,
+          "title": "访问令牌与刷新令牌"
+        },
+        {
+          "id": 540,
+          "title": "认证接口限流"
+        },
+        {
+          "id": 515,
+          "title": "接口幂等与重复请求"
+        }
+      ],
+      "retrieved_ids": [
+        494,
+        514,
+        540,
+        515
+      ],
+      "latency_seconds": 0.4093,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 0.0,
+      "recall_at_3": 0.0,
+      "precision_at_3": 0.0,
+      "mrr_at_3": 0.0,
+      "ndcg_at_3": 0.0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0
+    },
+    {
+      "id": "no-answer-gradient-boosting",
+      "query": "梯度提升树如何通过残差拟合降低偏差？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "gold_ids": [],
+      "retrieved": [
+        {
+          "id": 525,
+          "title": "模型 temperature 参数"
+        },
+        {
+          "id": 499,
+          "title": "Embedding 与关键词混合检索"
+        },
+        {
+          "id": 490,
+          "title": "LangGraph 有界 Agent 循环"
+        },
+        {
+          "id": 501,
+          "title": "错题本记录与评分"
+        }
+      ],
+      "retrieved_ids": [
+        525,
+        499,
+        490,
+        501
+      ],
+      "latency_seconds": 0.3944,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 0.0,
+      "recall_at_3": 0.0,
+      "precision_at_3": 0.0,
+      "mrr_at_3": 0.0,
+      "ndcg_at_3": 0.0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "precision": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0
+    },
+    {
+      "id": "no-answer-webassembly",
+      "query": "WebAssembly 如何处理线性内存越界？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": [
+        "unanswerable"
+      ],
+      "gold_ids": [],
+      "retrieved": [
+        {
+          "id": 536,
+          "title": "WebSocket 双向通信"
+        },
+        {
+          "id": 490,
+          "title": "LangGraph 有界 Agent 循环"
+        },
+        {
+          "id": 502,
+          "title": "长文本与规划上下文隔离"
+        },
+        {
+          "id": 518,
+          "title": "切块重叠窗口"
+        }
+      ],
+      "retrieved_ids": [
+        536,
+        490,
+        502,
+        518
+      ],
+      "latency_seconds": 0.4168,
+      "retrieval": {
+        "vector_count": 60,
+        "mode": "embedding",
+        "embedding_error": null
+      },
+      "hit_at_3": 0.0,
+      "recall_at_3": 0.0,
+      "precision_at_3": 0.0,
+      "mrr_at_3": 0.0,
+      "ndcg_at_3": 0.0,
       "hit": 0.0,
       "recall": 0.0,
       "precision": 0.0,
@@ -1187,6 +4475,6 @@
       "ndcg": 0.0
     }
   ],
-  "owner_user_id": 35,
-  "hidden_user_id": 36
+  "owner_user_id": 43,
+  "hidden_user_id": 44
 }

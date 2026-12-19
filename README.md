@@ -1,10 +1,16 @@
-# 个人知识库 Agent
+# AI 知识库 Agent
 
-一个面向个人学习和知识整理的 AI 知识库：支持文档录入、AI 审核、结构化知识抽取、RAG 问答、工具调用 Agent 和错题复习。
+**面向个人学习和知识整理的结构感知 RAG 知识库，将分散资料转化为可审核、可检索、可溯源和可持续练习的知识资产。**
 
-[功能](#核心功能) · [在线演示](#在线演示) · [快速开始](#快速开始) · [架构](#系统架构) · [本地开发](#本地开发)
+[界面预览](#界面预览) · [功能](#核心功能) · [快速开始](#快速开始) · [配置](#关键配置) · [架构](#系统架构) · [本地开发](#本地开发)
 
-## 在线演示
+## 界面预览
+
+![AI 知识库 Agent 主工作台](docs/images/workspace.png)
+
+主工作台将 Agent 对话、知识检索、知识录入、类型管理、审核中心和错题复习统一到一个入口。
+
+## 快速体验
 
 仓库内置了可直接部署的 Docker 演示栈，包含 MySQL、FastAPI、Nginx 和 Vue：
 
@@ -21,22 +27,32 @@ docker compose up --build -d
 密码：Demo123456!
 ```
 
-演示栈会自动创建三类示例知识、一个待审核批次和一条审核通知。部署到公网服务器后，把 `localhost:8080` 替换为服务器域名即可；实际公网地址需要在完成部署后补充到本节。
+演示栈会自动创建三类示例知识、一个待审核批次和一条审核通知。仓库当前不提供公网 Demo，按本节启动后可直接在本地体验。
 
 > 公网演示建议使用独立的模型 API Key，并设置调用额度。项目当前没有内置多租户限流，不适合直接承载大规模匿名流量。
 
 ## 核心功能
 
-- PDF、DOCX、TXT 和直接文本录入；
-- 长文本控制信息与原始数据分离，避免 Agent 重复读取和生成全文；
-- AI 根据结构样本选择切块策略，再由代码执行可校验的切分；
-- 一个文本块可提取多个知识点，每个知识点独立生成标题、内容和分类；
-- AI 审核结果先进入待审核区，用户确认后才正式入库；
-- 审核列表与知识库支持批量分类、删除、通过和 AI 修订；
-- 用户隔离的 Embedding + 关键词检索，回答附带知识来源；
-- LangGraph Agent 支持工具调用、最多 5 步 ReAct 循环和高风险操作确认；
-- 检索问答、随堂提问、错题本、上下文压缩和 Token/耗时观测；
-- 异步任务、状态持久化、SSE 进度推送和页面切换后状态恢复。
+| 能力 | 说明 |
+| --- | --- |
+| 多格式录入 | 支持 PDF、DOCX、TXT 和直接文本，后台异步完成文本提取与整理 |
+| 结构感知切块 | AI 根据有限结构样本选择策略，代码按标题、段落和问答边界完成切分 |
+| 多知识点提取 | 单个文本块可以拆出多个知识点，分别生成标题、摘要、标签和类型建议 |
+| 人工审核入库 | AI 审核结果先进入待审核区，用户可单条或批量通过、修改、分类、删除 |
+| 受控 Agent | LangGraph `plan → act` 有界循环，工具按只读、写入和高风险分级 |
+| 高风险确认 | 删除、正式知识修改、类型合并等操作先持久化，再等待用户确认 |
+| 可溯源 RAG | 用户隔离检索，支持 Embedding 优先、关键词降级和 `[知识#ID]` 引用 |
+| 流式交互 | SSE 推送规划、工具执行和回答阶段，最终答案逐 Token 返回 |
+| 学习闭环 | 支持选择题、填空题、简答题、提示、详解、自动评分和错题本 |
+| 异步任务 | 保存任务阶段、事件、Token 和耗时，页面切换后可以恢复查看进度 |
+
+### 最小使用流程
+
+```text
+登录演示账号 → 在“录入知识”上传文档或粘贴文本
+→ 等待 AI 生成待审核草稿 → 在“待审核”修改并批准
+→ 返回主页向 Agent 提问 → 获得带 [知识#ID] 溯源的答案
+```
 
 ## 技术栈
 
@@ -93,7 +109,14 @@ flowchart LR
 
 ## 快速开始
 
-### 1. 准备环境变量
+### 1. 克隆项目
+
+```bash
+git clone <repository-url>
+cd personal-knowledge-agent
+```
+
+### 2. 准备 Docker 环境变量
 
 PowerShell：
 
@@ -107,14 +130,14 @@ macOS / Linux：
 cp .env.example .env
 ```
 
-至少填写以下模型配置：
+在根目录 `.env` 中至少填写聊天与 Embedding 模型配置，将示例值替换为真实配置：
 
-```text
-OPENAI_API_KEY=...
+```env
+OPENAI_API_KEY=replace-with-your-api-key
 OPENAI_BASE_URL=https://api.openai.com/v1
-OPENAI_MODEL=...
-OPENAI_EMBEDDING_BASE_URL=https://api.openai.com/v1
-OPENAI_EMBEDDING_API_KEY=...
+OPENAI_MODEL=gpt-4.1-mini
+OPENAI_EMBEDDING_BASE_URL=
+OPENAI_EMBEDDING_API_KEY=
 OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 ```
 
@@ -125,13 +148,13 @@ OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 没有云端 Embedding 服务时，可以使用本地 Ollama：
 
 ```bash
-ollama pull bge-m3
+ollama pull qwen3-embedding:latest
 ```
 
-```text
+```env
 OPENAI_EMBEDDING_BASE_URL=http://host.docker.internal:11434/v1
 OPENAI_EMBEDDING_API_KEY=ollama
-OPENAI_EMBEDDING_MODEL=bge-m3
+OPENAI_EMBEDDING_MODEL=qwen3-embedding:latest
 ```
 
 本地直接运行后端时，将地址改为 `http://127.0.0.1:11434/v1`。
@@ -143,7 +166,7 @@ OPENAI_EMBEDDING_MODEL=bge-m3
 - 模型不可用时可设置 `SEED_DEMO=true` 使用预置知识浏览界面；
 - 生产环境不需要自动演示数据时设置 `SEED_DEMO=false`。
 
-### 2. 启动演示栈
+### 3. 启动演示栈
 
 ```bash
 docker compose up --build -d
@@ -167,13 +190,43 @@ docker compose down
 docker compose down -v
 ```
 
-### 3. 访问服务
+### 4. 访问服务
 
 - Web 应用：`http://localhost:8080`
 - API 文档：`http://localhost:8080/docs`
 - 健康检查：`http://localhost:8080/api/health`
 
+默认演示账号：
+
+```text
+邮箱：demo@example.com
+密码：Demo123456!
+```
+
+## 关键配置
+
+Docker 开发读取根目录 `.env`；本地运行后端读取 `backend/.env`。两者字段和用途如下：
+
+| 变量 | 必填 | 作用 |
+| --- | :---: | --- |
+| `OPENAI_API_KEY` | 是 | 聊天模型的 API Key |
+| `OPENAI_BASE_URL` | 是 | OpenAI 兼容聊天接口地址，例如 `https://api.openai.com/v1` |
+| `OPENAI_MODEL` | 是 | 聊天模型名称 |
+| `OPENAI_EMBEDDING_BASE_URL` | 否 | 独立 Embedding 地址；留空时回退到 `OPENAI_BASE_URL` |
+| `OPENAI_EMBEDDING_API_KEY` | 否 | 独立 Embedding Key；留空时回退到 `OPENAI_API_KEY` |
+| `OPENAI_EMBEDDING_MODEL` | 否 | Embedding 模型名称，默认 `text-embedding-3-small` |
+| `SECRET_KEY` | 是 | JWT 签名密钥，生产环境至少使用 32 位随机字符 |
+| `COOKIE_SECURE` | 生产必填 | HTTPS 部署时设为 `true` |
+| `DB_NAME` / `DB_USER` / `DB_PASSWORD` | 生产必填 | Docker 演示栈的 MySQL 数据库和业务账号 |
+| `DB_HOST` / `DB_PORT` | 本地必填 | 本地运行后端时的 MySQL 地址；Docker 内固定为 `mysql:3306` |
+| `SEED_DEMO` | 否 | Docker 演示是否写入示例知识、审核批次和通知 |
+| `DEMO_EMAIL` / `DEMO_PASSWORD` | 否 | 演示账号配置；公网部署前应修改 |
+
+完整可调参数见 [`.env.example`](.env.example) 与 [`backend/.env.example`](backend/.env.example)。切块、审核并发和上下文阈值位于 `backend/.env.example`；Docker 运行时可继续通过 `docker-compose.yml` 的 `environment` 转发生效。
+
 ## 本地开发
+
+本地运行需要 Python 3.11+、Node.js 22.18+、MySQL 8，以及任意 OpenAI 兼容模型服务。
 
 ### 后端
 
@@ -213,6 +266,13 @@ cd backend
 python -m evals.run_rag_eval --mode auto
 ```
 
+答案质量、输入 Token 和完整 RAG 耗时评测：
+
+```bash
+cd backend
+python -m evals.run_rag_answer_eval --concurrency 4
+```
+
 测试集说明和最近报告见 [`backend/evals/README.md`](backend/evals/README.md)。
 
 为已有已审核知识补齐向量：
@@ -241,6 +301,7 @@ npm run build-only
 │   │   ├── models/       # SQLAlchemy 数据模型
 │   │   ├── schemas/      # Pydantic 请求与响应模型
 │   │   └── services/     # Agent 辅助、切块、入库、AI 客户端
+│   ├── evals/            # 检索、回答质量与延迟评测
 │   ├── migrations/       # Alembic 数据库迁移
 │   ├── scripts/          # 管理脚本与演示数据
 │   ├── tests/            # 后端测试
@@ -251,8 +312,10 @@ npm run build-only
 │   ├── src/components/   # 通用组件
 │   ├── nginx.conf
 │   └── Dockerfile
+├── docs/images/          # README 界面截图
 ├── docker-compose.yml
-└── .env.example
+├── .env.example
+└── backend/.env.example
 ```
 
 ## 关键设计
@@ -268,6 +331,14 @@ AI 只查看有限结构样本并选择分块策略，不直接输出字符偏�
 ### Human-in-the-loop
 
 AI 审核结果不会直接入库。删除、分类合并、正式知识修改等高风险工具会先生成确认动作，只有用户确认后才执行。
+
+## Roadmap
+
+- [x] LangGraph 有界 Agent、工具权限分级与高风险操作确认
+- [x] 结构感知切块、并发 AI 审核、人工批准与 Embedding 回填
+- [x] 用户隔离检索、引用溯源、SSE 状态和离线评测
+- [ ] 使用 Redis 队列替换进程内后台任务，支持多实例执行与事件广播
+- [ ] 将应用层向量计算迁移到 pgvector 或 Qdrant，支持更大知识规模
 
 ## 已知限制
 

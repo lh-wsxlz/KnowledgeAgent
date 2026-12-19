@@ -89,6 +89,216 @@
       "key": "batch_review",
       "title": "知识草稿批量审核",
       "content": "AI 审核完成后先生成待审核草稿。用户可以批量设置类型、删除草稿或选择部分知识点通过，只有批准后的内容才进入正式知识库。"
+    },
+    {
+      "key": "python_gil",
+      "title": "Python GIL 与多线程",
+      "content": "CPython 的 GIL 使同一时刻通常只有一个线程执行 Python 字节码。多线程适合 I/O 密集型任务，CPU 密集型任务通常需要使用多进程或释放 GIL 的扩展模块。"
+    },
+    {
+      "key": "asyncio_loop",
+      "title": "asyncio 事件循环与协程调度",
+      "content": "asyncio 协程在等待网络或磁盘 I/O 时会主动挂起，把控制权交回事件循环。事件循环利用这段时间调度其他任务，因此单线程也能并发处理大量等待型操作。"
+    },
+    {
+      "key": "db_session",
+      "title": "SQLAlchemy Session 生命周期",
+      "content": "SQLAlchemy Session 管理身份映射和事务。异步 Web 服务通常按请求创建 Session，并在请求结束后关闭，避免长事务、连接泄漏和跨请求状态污染。"
+    },
+    {
+      "key": "connection_pool",
+      "title": "数据库连接池",
+      "content": "连接池预先维护可复用连接，减少每次查询都建立 TCP 和数据库认证连接的开销。池大小需要与数据库承载能力匹配，过小会排队，过大会增加数据库压力。"
+    },
+    {
+      "key": "fastapi_dependencies",
+      "title": "FastAPI 依赖注入",
+      "content": "FastAPI 的 Depends 可以把认证当前用户、获取数据库 Session 和校验参数等逻辑声明为路由依赖。框架负责解析依赖图，并在请求结束后执行 yield 依赖的清理逻辑。"
+    },
+    {
+      "key": "pydantic_validation",
+      "title": "Pydantic 请求响应校验",
+      "content": "Pydantic 模型用于校验请求字段的类型、必填项和约束，也用于定义响应结构。接口边界发生类型转换或校验失败时，FastAPI 会返回统一的 422 错误。"
+    },
+    {
+      "key": "alembic",
+      "title": "Alembic 数据库迁移",
+      "content": "Alembic 将数据库结构变化记录为可版本控制的迁移文件。升级时按 revision 顺序执行，回滚时根据 down_revision 反向运行，避免手工修改各环境数据库导致结构不一致。"
+    },
+    {
+      "key": "db_transaction",
+      "title": "数据库事务提交与回滚",
+      "content": "事务将多个数据库操作组成一个原子单元。commit 将修改永久提交，rollback 撤销未提交的修改；若中途异常，应回滚事务以避免部分写入。"
+    },
+    {
+      "key": "n_plus_one",
+      "title": "ORM 的 N+1 查询问题",
+      "content": "先查询 N 条主记录，再为每条记录单独查询关联对象，会产生一次主查询加 N 次关联查询。可以使用 selectinload、join 或批量查询减少数据库往返。"
+    },
+    {
+      "key": "refresh_token",
+      "title": "访问令牌与刷新令牌",
+      "content": "访问令牌有效期短，泄露后的风险窗口较小；刷新令牌有效期长，只用于换取新令牌。刷新令牌应存放在 HttpOnly Cookie 中，并支持服务端撤销和轮换。"
+    },
+    {
+      "key": "idempotency",
+      "title": "接口幂等与重复请求",
+      "content": "幂等表示同一个请求执行多次和执行一次得到相同业务结果。可以使用幂等键、唯一约束和状态机防止重复支付、重复创建或重复删除。"
+    },
+    {
+      "key": "cosine_similarity",
+      "title": "Embedding 余弦相似度",
+      "content": "Embedding 将文本映射为向量，余弦相似度通过测量两个向量的夹角判断语义接近程度。向量方向和长度归一化后，余弦值越大通常表示语义越相似。"
+    },
+    {
+      "key": "vector_index",
+      "title": "向量索引与 Top-K 检索",
+      "content": "向量索引用于在大量向量中近似搜索最近邻，减少逐条扫描。常见索引使用图结构或聚类划分空间，在召回率和查询速度之间进行权衡。"
+    },
+    {
+      "key": "chunk_overlap",
+      "title": "切块重叠窗口",
+      "content": "相邻文本块保留少量重叠可以降低边界信息被截断的风险。重叠会增加索引体积和重复召回，因此应尽量依靠段落和标题边界，只在超长单元中少量重叠。"
+    },
+    {
+      "key": "bm25",
+      "title": "BM25 关键词检索",
+      "content": "BM25 根据查询词在文档中的词频、文档频率和文档长度计算相关性。它擅长专有名词、错误码和精确字段，但无法很好理解同义改写。"
+    },
+    {
+      "key": "rrf",
+      "title": "RRF 混合检索融合",
+      "content": "Reciprocal Rank Fusion 根据同一结果在多个排序列表中的名次进行融合，而不是直接比较不同系统的原始分数。适合合并向量检索与关键词检索结果。"
+    },
+    {
+      "key": "rag_metrics",
+      "title": "RAG 检索评价指标",
+      "content": "Hit@K 表示前 K 条中是否至少命中一个相关内容，Recall@K 衡量相关内容的覆盖比例，MRR 关注第一条相关结果的排名，nDCG 同时考虑相关性和排序位置。"
+    },
+    {
+      "key": "citation_hallucination",
+      "title": "引用编号与回答忠实性",
+      "content": "回答即使带有知识编号，也可能编造编号或让引用内容不支持结论。系统应限制模型只能引用本次召回 ID，并校验引用存在且语义上支持对应结论。"
+    },
+    {
+      "key": "lost_in_middle",
+      "title": "长上下文中间信息衰减",
+      "content": "模型对超长上下文的开头和结尾通常更敏感，放在中间的信息更容易被忽略。应优先召回少量高相关内容，把关键指令放在稳定位置，避免无差别塞满上下文。"
+    },
+    {
+      "key": "structured_json",
+      "title": "结构化输出与 JSON 校验",
+      "content": "要求模型输出 JSON 时，应明确字段、类型和最大长度，并由代码解析和校验。不能直接信任模型文本，解析失败时应有一次修复或安全降级。"
+    },
+    {
+      "key": "temperature",
+      "title": "模型 temperature 参数",
+      "content": "temperature 控制采样的随机性。较低温度更稳定，适合分类、抽取和 JSON 输出；较高温度更多样，但更容易偏离格式或产生事实漂移。"
+    },
+    {
+      "key": "token_budget",
+      "title": "上下文 Token 预算",
+      "content": "上下文预算应在系统指令、历史摘要、最近消息、检索知识和用户问题之间分配。优先保留高相关证据，限制单条知识长度，并为最终回答预留输出 Token。"
+    },
+    {
+      "key": "function_calling",
+      "title": "Function Calling 与结构化工具调用",
+      "content": "Function Calling 让模型选择工具并生成符合 Schema 的参数，代码负责校验和真正执行。无论使用原生工具协议还是自定义 JSON，模型都不能直接获得数据库执行权。"
+    },
+    {
+      "key": "mysql_btree",
+      "title": "MySQL InnoDB B+ 树索引",
+      "content": "InnoDB 使用 B+ 树组织索引，非叶子节点保存键和指针，叶子节点保存数据或主键并形成链表。树高较低，有利于范围查询和按页顺序访问。"
+    },
+    {
+      "key": "covering_index",
+      "title": "MySQL 覆盖索引与回表",
+      "content": "如果查询需要的列都包含在二级索引中，数据库可以直接从索引返回结果而不访问聚簇索引，这种索引称为覆盖索引。减少回表可以降低随机 I/O。"
+    },
+    {
+      "key": "acid",
+      "title": "数据库事务 ACID",
+      "content": "ACID 分别表示原子性、一致性、隔离性和持久性。事务要么全部成功要么全部撤销，并发事务相互隔离，已经提交的数据在故障后仍然保留。"
+    },
+    {
+      "key": "isolation_levels",
+      "title": "事务隔离级别",
+      "content": "读未提交可能出现脏读；读已提交避免脏读但可能出现不可重复读；可重复读让同一事务多次读取保持一致，但不同实现仍可能产生幻读；串行化隔离最强但并发最低。"
+    },
+    {
+      "key": "gap_lock",
+      "title": "MySQL 间隙锁与幻读",
+      "content": "间隙锁锁定索引记录之间的范围，阻止其他事务向范围内插入新记录。它通常与记录锁组成 next-key lock，用于减少可重复读隔离级别下的幻读。"
+    },
+    {
+      "key": "redo_undo_binlog",
+      "title": "redo、undo 与 binlog",
+      "content": "redo log 用于崩溃恢复和持久性，undo log 保存旧版本以支持回滚和 MVCC，binlog 记录逻辑变更并用于复制和数据恢复。三者分别属于存储引擎或数据库服务器层。"
+    },
+    {
+      "key": "explain",
+      "title": "MySQL EXPLAIN 执行计划",
+      "content": "EXPLAIN 展示查询选择了哪个访问类型、索引、扫描行数和额外操作。重点观察 type、key、rows、filtered 和 Extra，以判断全表扫描、临时表和 filesort。"
+    },
+    {
+      "key": "sse",
+      "title": "Server-Sent Events 流式推送",
+      "content": "SSE 使用普通 HTTP 长连接，由服务器单向向浏览器推送文本事件。它实现简单并支持自动重连，适合模型 Token、任务进度和状态通知。"
+    },
+    {
+      "key": "websocket",
+      "title": "WebSocket 双向通信",
+      "content": "WebSocket 建立全双工连接，客户端和服务器都可以主动发送消息。它适合实时聊天、协同编辑和双向游戏，但连接管理和多实例扩展比 SSE 更复杂。"
+    },
+    {
+      "key": "cors",
+      "title": "CORS 跨域请求与预检",
+      "content": "浏览器只允许同源页面访问接口。跨域请求使用非简单方法或自定义请求头前，浏览器会发送 OPTIONS 预检，服务器必须返回允许的来源、方法和凭证响应头。"
+    },
+    {
+      "key": "csrf_xss",
+      "title": "CSRF 与 XSS 的区别",
+      "content": "XSS 是注入脚本在站点上下文执行，可能窃取数据；CSRF 是攻击者诱导已登录浏览器向可信站点发送非预期请求。SameSite Cookie、CSRF Token 和输入转义分别缓解不同风险。"
+    },
+    {
+      "key": "password_hash",
+      "title": "密码哈希与 Argon2",
+      "content": "密码不应明文或可逆加密保存。Argon2 是带盐和可调时间、内存成本的密码哈希算法，使批量离线破解更困难；验证密码时只能比较哈希。"
+    },
+    {
+      "key": "rate_limit",
+      "title": "认证接口限流",
+      "content": "登录、注册和刷新令牌接口需要限流，限制同一 IP、账号或设备的失败次数，降低暴力破解和资源消耗。限流键应带时间窗口，并返回明确的重试时间。"
+    },
+    {
+      "key": "soft_delete",
+      "title": "数据库软删除",
+      "content": "软删除通过 deleted_at 标记记录而不是立即物理删除。它保留审计和恢复能力，但所有查询必须显式排除已删除数据，并处理唯一约束和关联数据。"
+    },
+    {
+      "key": "docker_compose",
+      "title": "Docker Compose 本地编排",
+      "content": "Docker Compose 使用一个配置文件定义前端、后端、数据库等服务和网络，通过服务名互相访问。它适合本地演示和单机部署，不负责跨机器调度。"
+    },
+    {
+      "key": "redis_cache",
+      "title": "Redis 缓存",
+      "content": "Redis 常作为内存缓存保存热点数据，减少数据库查询。缓存需要设置过期时间，并设计更新或删除时的失效策略，避免读到长期陈旧的副本。"
+    },
+    {
+      "key": "message_queue",
+      "title": "消息队列与后台任务",
+      "content": "消息队列把任务提交和执行解耦，支持异步处理、重试和削峰。长文本入库属于耗时任务，适合由队列和独立工作进程执行，而不是绑定在单个请求协程中。"
+    },
+    {
+      "key": "idempotent_job",
+      "title": "后台任务幂等键",
+      "content": "后台任务可能因超时或重试重复执行。可以给任务设置幂等键、唯一约束和阶段状态，使重复投递只产生一次有效处理或返回已有结果。"
+    },
+    {
+      "key": "data_migration",
+      "title": "数据库增量迁移",
+      "content": "已有生产数据时，结构迁移应分阶段执行并保持旧版本兼容。先添加可空列、回填数据、验证结果，再切换读写和移除旧字段，以支持可回滚部署。"
     }
   ],
   "hidden_knowledge": {
@@ -244,6 +454,307 @@
       "tags": ["multi", "infrastructure"]
     },
     {
+      "id": "direct-python-gil",
+      "query": "Python 的 GIL 会阻止多线程执行 CPU 密集型代码吗？",
+      "gold_keys": ["python_gil"],
+      "answer_points": ["同一时刻通常只有一个线程执行 Python 字节码", "I/O 密集型适合多线程", "CPU 密集型使用多进程"],
+      "tags": ["direct", "python"]
+    },
+    {
+      "id": "paraphrase-asyncio",
+      "query": "协程等待网络响应时为什么不会阻塞其他请求？",
+      "gold_keys": ["asyncio_loop"],
+      "answer_points": ["主动挂起", "控制权交回事件循环", "继续调度其他任务"],
+      "tags": ["paraphrase", "python"]
+    },
+    {
+      "id": "direct-session-lifecycle",
+      "query": "SQLAlchemy 的 Session 为什么应该按请求创建和关闭？",
+      "gold_keys": ["db_session"],
+      "answer_points": ["管理身份映射和事务", "避免长事务", "避免连接泄漏"],
+      "tags": ["direct", "backend"]
+    },
+    {
+      "id": "direct-connection-pool",
+      "query": "数据库连接池有什么作用？",
+      "gold_keys": ["connection_pool"],
+      "answer_points": ["复用连接", "减少连接建立开销"],
+      "tags": ["direct", "backend"]
+    },
+    {
+      "id": "paraphrase-fastapi-dependencies",
+      "query": "FastAPI 路由如何复用认证和数据库资源？",
+      "gold_keys": ["fastapi_dependencies"],
+      "answer_points": ["Depends", "解析依赖图", "yield 依赖负责清理"],
+      "tags": ["paraphrase", "backend"]
+    },
+    {
+      "id": "direct-pydantic-validation",
+      "query": "Pydantic 在 FastAPI 接口边界有什么作用？",
+      "gold_keys": ["pydantic_validation"],
+      "answer_points": ["校验类型和必填项", "定义响应结构", "校验失败返回 422"],
+      "tags": ["direct", "backend"]
+    },
+    {
+      "id": "direct-alembic",
+      "query": "数据库结构升级为什么需要 Alembic 迁移？",
+      "gold_keys": ["alembic"],
+      "answer_points": ["版本控制", "按 revision 升级", "按 down_revision 回滚"],
+      "tags": ["direct", "backend"]
+    },
+    {
+      "id": "direct-transaction",
+      "query": "事务提交和回滚分别解决什么问题？",
+      "gold_keys": ["db_transaction"],
+      "answer_points": ["原子单元", "commit 永久提交", "rollback 撤销未提交修改"],
+      "tags": ["direct", "database"]
+    },
+    {
+      "id": "paraphrase-n-plus-one",
+      "query": "ORM 列表查询为什么会变成一次主查询加很多次关联查询？",
+      "gold_keys": ["n_plus_one"],
+      "answer_points": ["N+1 查询", "selectinload 或 join", "批量查询"],
+      "tags": ["paraphrase", "database"]
+    },
+    {
+      "id": "direct-refresh-token",
+      "query": "已经存在访问令牌了，为什么还需要刷新令牌？",
+      "gold_keys": ["refresh_token"],
+      "answer_points": ["访问令牌短有效期", "刷新令牌换新令牌", "支持撤销和轮换"],
+      "tags": ["direct", "security"]
+    },
+    {
+      "id": "direct-idempotency",
+      "query": "重复提交同一个写请求时如何保证结果一致？",
+      "gold_keys": ["idempotency"],
+      "answer_points": ["幂等键", "唯一约束", "状态机"],
+      "tags": ["direct", "backend"]
+    },
+    {
+      "id": "direct-cosine",
+      "query": "Embedding 检索怎样比较两段文本的语义相似度？",
+      "gold_keys": ["cosine_similarity"],
+      "answer_points": ["向量", "余弦相似度", "夹角"],
+      "tags": ["direct", "rag"]
+    },
+    {
+      "id": "direct-vector-index",
+      "query": "向量数据库为什么需要建立向量索引？",
+      "gold_keys": ["vector_index"],
+      "answer_points": ["近似最近邻", "减少逐条扫描", "速度与召回率权衡"],
+      "tags": ["direct", "rag"]
+    },
+    {
+      "id": "paraphrase-chunk-overlap",
+      "query": "相邻文本块保留一小段重合内容有什么作用？",
+      "gold_keys": ["chunk_overlap"],
+      "answer_points": ["降低边界信息截断", "增加索引体积", "可能重复召回"],
+      "tags": ["paraphrase", "rag"]
+    },
+    {
+      "id": "direct-bm25",
+      "query": "BM25 为什么适合专有名词和精确字段查询？",
+      "gold_keys": ["bm25"],
+      "answer_points": ["词频和文档频率", "擅长精确字段", "不擅长同义改写"],
+      "tags": ["direct", "rag"]
+    },
+    {
+      "id": "direct-rrf",
+      "query": "怎样融合向量检索和关键词检索这两个排序列表？",
+      "gold_keys": ["rrf"],
+      "answer_points": ["Reciprocal Rank Fusion", "使用名次", "不直接比较原始分数"],
+      "tags": ["direct", "rag"]
+    },
+    {
+      "id": "direct-rag-metrics",
+      "query": "Hit@K、Recall 和 MRR 分别衡量什么？",
+      "gold_keys": ["rag_metrics"],
+      "answer_points": ["前 K 是否命中", "相关内容覆盖比例", "首个相关结果排名"],
+      "tags": ["direct", "evaluation"]
+    },
+    {
+      "id": "paraphrase-citation-faithfulness",
+      "query": "模型写了知识编号，但引用内容和结论无关，这是什么问题？",
+      "gold_keys": ["citation_hallucination"],
+      "answer_points": ["编造或错误引用", "引用必须支持结论", "校验引用 ID"],
+      "tags": ["paraphrase", "rag", "safety"]
+    },
+    {
+      "id": "direct-lost-in-middle",
+      "query": "超长上下文中间位置的信息为什么容易被模型忽略？",
+      "gold_keys": ["lost_in_middle"],
+      "answer_points": ["中间信息衰减", "优先召回高相关内容", "控制上下文长度"],
+      "tags": ["direct", "rag"]
+    },
+    {
+      "id": "direct-structured-json",
+      "query": "模型返回 JSON 后为什么不能直接用于业务操作？",
+      "gold_keys": ["structured_json"],
+      "answer_points": ["明确字段和类型", "代码解析校验", "失败时修复或降级"],
+      "tags": ["direct", "agent"]
+    },
+    {
+      "id": "direct-temperature",
+      "query": "temperature 参数怎样影响模型输出稳定性？",
+      "gold_keys": ["temperature"],
+      "answer_points": ["低温度稳定", "高温度多样", "分类和 JSON 使用低温度"],
+      "tags": ["direct", "llm"]
+    },
+    {
+      "id": "direct-token-budget",
+      "query": "上下文长度有限时，系统指令、历史和检索内容应该怎样分配？",
+      "gold_keys": ["token_budget"],
+      "answer_points": ["分配预算", "优先高相关证据", "预留输出 Token"],
+      "tags": ["direct", "rag", "token"]
+    },
+    {
+      "id": "direct-function-calling",
+      "query": "模型选择工具并生成参数后，为什么仍需代码校验和执行？",
+      "gold_keys": ["function_calling"],
+      "answer_points": ["模型只生成调用", "代码校验 Schema", "模型不能直接获得数据库权限"],
+      "tags": ["direct", "agent"]
+    },
+    {
+      "id": "direct-btree",
+      "query": "MySQL InnoDB 为什么使用 B+ 树组织索引？",
+      "gold_keys": ["mysql_btree"],
+      "answer_points": ["非叶子节点保存键和指针", "叶子节点保存数据或主键", "适合范围查询"],
+      "tags": ["direct", "mysql"]
+    },
+    {
+      "id": "direct-covering-index",
+      "query": "覆盖索引为什么可以避免回表？",
+      "gold_keys": ["covering_index"],
+      "answer_points": ["索引包含所需列", "无需访问聚簇索引", "减少随机 I/O"],
+      "tags": ["direct", "mysql"]
+    },
+    {
+      "id": "direct-acid",
+      "query": "数据库事务的 ACID 四个特性是什么？",
+      "gold_keys": ["acid"],
+      "answer_points": ["原子性", "一致性", "隔离性", "持久性"],
+      "tags": ["direct", "database"]
+    },
+    {
+      "id": "direct-isolation-levels",
+      "query": "四种事务隔离级别分别避免或允许哪些并发异常？",
+      "gold_keys": ["isolation_levels"],
+      "answer_points": ["脏读", "不可重复读", "幻读", "串行化并发最低"],
+      "tags": ["direct", "mysql", "database"]
+    },
+    {
+      "id": "direct-gap-lock",
+      "query": "MySQL 可重复读隔离级别中的间隙锁用来防止什么？",
+      "gold_keys": ["gap_lock"],
+      "answer_points": ["锁定索引间隙", "阻止范围插入", "next-key lock"],
+      "tags": ["direct", "mysql"]
+    },
+    {
+      "id": "direct-mysql-logs",
+      "query": "redo log、undo log 和 binlog 各自负责什么？",
+      "gold_keys": ["redo_undo_binlog"],
+      "answer_points": ["崩溃恢复", "回滚和 MVCC", "复制和数据恢复"],
+      "tags": ["direct", "mysql"]
+    },
+    {
+      "id": "direct-explain",
+      "query": "查看 MySQL EXPLAIN 时应该重点观察哪些字段？",
+      "gold_keys": ["explain"],
+      "answer_points": ["type", "key", "rows", "Extra"],
+      "tags": ["direct", "mysql"]
+    },
+    {
+      "id": "paraphrase-sse",
+      "query": "为什么网页可以边接收边展示模型的生成结果？",
+      "gold_keys": ["sse"],
+      "answer_points": ["HTTP 长连接", "服务器单向推送", "Token 和进度事件"],
+      "tags": ["paraphrase", "backend"]
+    },
+    {
+      "id": "direct-websocket",
+      "query": "WebSocket 相比 SSE 多支持什么通信能力？",
+      "gold_keys": ["websocket"],
+      "answer_points": ["全双工", "双向主动发送", "连接管理更复杂"],
+      "tags": ["direct", "backend"]
+    },
+    {
+      "id": "paraphrase-cors",
+      "query": "前后端部署在不同域名时，浏览器为什么会先发 OPTIONS 请求？",
+      "gold_keys": ["cors"],
+      "answer_points": ["跨域预检", "允许的来源和方法", "凭证"],
+      "tags": ["paraphrase", "security"]
+    },
+    {
+      "id": "direct-password-hash",
+      "query": "密码为什么必须使用 Argon2 这类算法哈希？",
+      "gold_keys": ["password_hash"],
+      "answer_points": ["不能明文保存", "带盐", "计算成本"],
+      "tags": ["direct", "security"]
+    },
+    {
+      "id": "direct-rate-limit",
+      "query": "登录接口为什么需要限流？",
+      "gold_keys": ["rate_limit"],
+      "answer_points": ["限制失败次数", "降低暴力破解", "时间窗口"],
+      "tags": ["direct", "security"]
+    },
+    {
+      "id": "direct-soft-delete",
+      "query": "软删除有哪些优点，又需要注意什么？",
+      "gold_keys": ["soft_delete"],
+      "answer_points": ["deleted_at", "审计和恢复", "查询排除已删除数据"],
+      "tags": ["direct", "database"]
+    },
+    {
+      "id": "direct-docker-compose",
+      "query": "Docker Compose 在本地部署中解决什么问题？",
+      "gold_keys": ["docker_compose"],
+      "answer_points": ["定义多个服务", "网络互通", "单机部署"],
+      "tags": ["direct", "devops"]
+    },
+    {
+      "id": "direct-redis-cache",
+      "query": "Redis 缓存怎样降低数据库查询压力？",
+      "gold_keys": ["redis_cache"],
+      "answer_points": ["内存缓存", "热点数据", "过期和失效策略"],
+      "tags": ["direct", "infrastructure"]
+    },
+    {
+      "id": "direct-message-queue",
+      "query": "消息队列为什么适合执行长时间后台任务？",
+      "gold_keys": ["message_queue"],
+      "answer_points": ["提交与执行解耦", "重试", "削峰"],
+      "tags": ["direct", "infrastructure"]
+    },
+    {
+      "id": "paraphrase-idempotent-job",
+      "query": "后台任务重试时怎样避免重复处理同一份知识？",
+      "gold_keys": ["idempotent_job"],
+      "answer_points": ["幂等键", "唯一约束", "阶段状态"],
+      "tags": ["paraphrase", "reliability"]
+    },
+    {
+      "id": "multi-agent-long-text",
+      "query": "如何同时降低长文档带来的工具调用风险并保持问答结构完整？",
+      "gold_keys": ["prompt_injection", "agent_tools", "rag_chunking"],
+      "answer_points": ["正文数据隔离", "工具权限分级", "问答边界切块"],
+      "tags": ["multi", "agent", "rag"]
+    },
+    {
+      "id": "multi-task-idempotency",
+      "query": "数据库事务、接口幂等和后台任务幂等分别如何提高可靠性？",
+      "gold_keys": ["db_transaction", "idempotency", "idempotent_job"],
+      "answer_points": ["事务回滚", "接口幂等键", "任务幂等处理"],
+      "tags": ["multi", "backend", "reliability"]
+    },
+    {
+      "id": "multi-retrieval-system",
+      "query": "可靠的 RAG 检索为什么不能只看语义相似度？",
+      "gold_keys": ["cosine_similarity", "bm25", "tenant_isolation", "rag_metrics"],
+      "answer_points": ["向量相似度", "关键词召回", "用户隔离", "离线评测"],
+      "tags": ["multi", "rag", "evaluation"]
+    },
+    {
       "id": "no-answer-kubernetes",
       "query": "Kubernetes Pod 水平自动扩容的指标怎么配置？",
       "gold_keys": [],
@@ -253,6 +764,69 @@
     {
       "id": "no-answer-react",
       "query": "React 的 hydration mismatch 如何定位？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": ["unanswerable"]
+    },
+    {
+      "id": "no-answer-kafka",
+      "query": "Kafka 分区副本如何选主并保证消息顺序？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": ["unanswerable"]
+    },
+    {
+      "id": "no-answer-rust",
+      "query": "Rust 借用检查器如何解决悬垂引用？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": ["unanswerable"]
+    },
+    {
+      "id": "no-answer-graphql",
+      "query": "GraphQL 如何避免嵌套解析器造成 N+1？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": ["unanswerable"]
+    },
+    {
+      "id": "no-answer-terraform",
+      "query": "Terraform state 锁冲突应该如何排查？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": ["unanswerable"]
+    },
+    {
+      "id": "no-answer-swiftui",
+      "query": "SwiftUI 状态更新为什么会在主线程外触发崩溃？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": ["unanswerable"]
+    },
+    {
+      "id": "no-answer-prometheus",
+      "query": "Prometheus histogram 的 bucket 应该如何设计？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": ["unanswerable"]
+    },
+    {
+      "id": "no-answer-pkce",
+      "query": "OAuth PKCE 如何防止授权码被截获后重放？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": ["unanswerable"]
+    },
+    {
+      "id": "no-answer-gradient-boosting",
+      "query": "梯度提升树如何通过残差拟合降低偏差？",
+      "gold_keys": [],
+      "answer_points": [],
+      "tags": ["unanswerable"]
+    },
+    {
+      "id": "no-answer-webassembly",
+      "query": "WebAssembly 如何处理线性内存越界？",
       "gold_keys": [],
       "answer_points": [],
       "tags": ["unanswerable"]

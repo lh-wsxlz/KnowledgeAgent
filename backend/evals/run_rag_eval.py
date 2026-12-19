@@ -193,7 +193,8 @@ async def run(mode: str) -> dict:
                         by_key[key].id for key in case["gold_keys"]
                     ]
                     retrieved_ids = [item.id for item in items]
-                    scores = score_case(gold_ids, retrieved_ids)
+                    scores_at_3 = score_case(gold_ids, retrieved_ids[:3])
+                    scores_at_4 = score_case(gold_ids, retrieved_ids[:4])
                     results.append(
                         {
                             **case,
@@ -205,7 +206,12 @@ async def run(mode: str) -> dict:
                             "retrieved_ids": retrieved_ids,
                             "latency_seconds": round(elapsed, 4),
                             "retrieval": retrieval_meta,
-                            **scores,
+                            "hit_at_3": scores_at_3["hit"],
+                            "recall_at_3": scores_at_3["recall"],
+                            "precision_at_3": scores_at_3["precision"],
+                            "mrr_at_3": scores_at_3["mrr"],
+                            "ndcg_at_3": scores_at_3["ndcg"],
+                            **scores_at_4,
                         }
                     )
 
@@ -236,6 +242,31 @@ async def run(mode: str) -> dict:
                 "case_count": len(results),
                 "answerable_case_count": len(answerable),
                 "metrics": {
+                    "hit_at_3": round(
+                        mean(item["hit_at_3"] for item in answerable), 4
+                    )
+                    if answerable
+                    else 0,
+                    "recall_at_3": round(
+                        mean(item["recall_at_3"] for item in answerable), 4
+                    )
+                    if answerable
+                    else 0,
+                    "precision_at_3": round(
+                        mean(item["precision_at_3"] for item in answerable), 4
+                    )
+                    if answerable
+                    else 0,
+                    "ndcg_at_3": round(
+                        mean(item["ndcg_at_3"] for item in answerable), 4
+                    )
+                    if answerable
+                    else 0,
+                    "mrr_at_3": round(
+                        mean(item["mrr_at_3"] for item in answerable), 4
+                    )
+                    if answerable
+                    else 0,
                     "hit_at_4": round(mean(item["hit"] for item in answerable), 4)
                     if answerable
                     else 0,
@@ -249,7 +280,9 @@ async def run(mode: str) -> dict:
                     )
                     if answerable
                     else 0,
-                    "mrr": round(mean(item["mrr"] for item in answerable), 4)
+                    "mrr_at_4": round(
+                        mean(item["mrr"] for item in answerable), 4
+                    )
                     if answerable
                     else 0,
                     "ndcg_at_4": round(
@@ -272,6 +305,14 @@ async def run(mode: str) -> dict:
                 "tag_breakdown": {
                     tag: {
                         "count": count,
+                        "hit_at_3": round(
+                            mean(
+                                item["hit_at_3"]
+                                for item in answerable
+                                if tag in item["tags"]
+                            ),
+                            4,
+                        ),
                         "hit_at_4": round(
                             mean(
                                 item["hit"]
@@ -314,10 +355,15 @@ def write_markdown(report: dict) -> None:
         "",
         "| 指标 | 结果 |",
         "| --- | ---: |",
+        f"| Hit@3 | {metrics['hit_at_3']:.2%} |",
+        f"| Recall@3 | {metrics['recall_at_3']:.2%} |",
+        f"| Precision@3 | {metrics['precision_at_3']:.2%} |",
+        f"| MRR@3 | {metrics['mrr_at_3']:.4f} |",
+        f"| nDCG@3 | {metrics['ndcg_at_3']:.4f} |",
         f"| Hit@4 | {metrics['hit_at_4']:.2%} |",
         f"| Recall@4 | {metrics['recall_at_4']:.2%} |",
         f"| Precision@4 | {metrics['precision_at_4']:.2%} |",
-        f"| MRR | {metrics['mrr']:.4f} |",
+        f"| MRR@4 | {metrics['mrr_at_4']:.4f} |",
         f"| nDCG@4 | {metrics['ndcg_at_4']:.4f} |",
         f"| P50 延迟 | {metrics['latency_p50_seconds']:.4f}s |",
         f"| P95 延迟 | {metrics['latency_p95_seconds']:.4f}s |",
@@ -328,8 +374,8 @@ def write_markdown(report: dict) -> None:
         "",
         "## 逐题结果",
         "",
-        "| 用例 | 标签 | Hit@4 | Recall@4 | MRR | 检索结果 |",
-        "| --- | --- | ---: | ---: | ---: | --- |",
+        "| 用例 | 标签 | Hit@3 | Recall@3 | Hit@4 | Recall@4 | MRR | 检索结果 |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |",
     ]
     for item in report["results"]:
         titles = "；".join(
@@ -338,6 +384,7 @@ def write_markdown(report: dict) -> None:
         )
         lines.append(
             f"| {item['id']} | {', '.join(item['tags'])} | "
+            f"{item['hit_at_3']:.0f} | {item['recall_at_3']:.2f} | "
             f"{item['hit']:.0f} | {item['recall']:.2f} | "
             f"{item['mrr']:.2f} | {titles} |"
         )
